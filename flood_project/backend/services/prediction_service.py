@@ -140,6 +140,9 @@ class PredictionService:
                 "level": level,
                 "confidence": confidence,
                 "calibrated_probability": round(calibrated_prob, 4),
+                "status": "demo-calibrated on synthetic profiles - not validated against real events",
+                "is_validated": False,
+                "badge": "Unvalidated",
                 "confidence_interval": [
                     max(0.0, round(score_100 - interval_width_pct, 1)),
                     min(100.0, round(score_100 + interval_width_pct, 1))

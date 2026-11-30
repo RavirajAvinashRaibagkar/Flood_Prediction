@@ -190,6 +190,8 @@ def train_and_calibrate_risk_models(df):
             "reliability_curve": reliability,
         },
         "model_type": "LGBMClassifier + Isotonic Calibration (GroupKFold)",
+        "validation_status": "demo-calibrated on synthetic profiles - not validated against real events",
+        "note": "INDOFLOODS is an event-only catalog lacking continuous non-event rainfall/discharge series. Real-world flood risk performance is unverified.",
     }
 
     # Save artifacts
