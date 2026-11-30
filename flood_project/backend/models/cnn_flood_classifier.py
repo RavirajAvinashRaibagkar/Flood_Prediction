@@ -129,14 +129,37 @@ try:
         print(f"   [UNFREEZE] Backbone: {frozen} frozen, {trainable} trainable (top {num_layers_to_unfreeze})")
 
     def load_trained_model():
-        """Load the best available trained classifier checkpoint; never build a fresh model for inference."""
-        model_dir = Path(__file__).resolve().parents[2] / "ml_training" / "saved_models"
-        # Names must match what train_cnn_v2.py writes (cnn_v2_seed<N>.keras);
-        # the older names are kept as fallbacks.
-        candidates = sorted(model_dir.glob("cnn_v2_seed*.keras"), reverse=True) + [
-            model_dir / "cnn_flood_classifier_phase3.keras",
-            model_dir / "cnn_flood_classifier.h5",
+        """Load the best available trained classifier checkpoint and calibration metadata."""
+        global _TEMPERATURE, _OPTIMAL_THRESHOLD
+        model_dirs = [
+            Path(__file__).resolve().parent / ".." / "saved_models",
+            Path(__file__).resolve().parents[2] / "ml_training" / "saved_models",
         ]
+        
+        # Load calibration metadata
+        for mdir in model_dirs:
+            meta_path = mdir / "cnn_metadata.json"
+            if meta_path.is_file():
+                try:
+                    import json
+                    with open(meta_path) as f:
+                        meta = json.load(f)
+                    _TEMPERATURE = float(meta.get("temperature", 1.0))
+                    _OPTIMAL_THRESHOLD = float(meta.get("optimal_threshold", 0.5))
+                    logger.info("Loaded CNN metadata: T=%.4f, threshold=%.4f", _TEMPERATURE, _OPTIMAL_THRESHOLD)
+                    break
+                except Exception as exc:
+                    logger.warning("Error reading cnn_metadata.json: %s", exc)
+
+        candidates = []
+        for mdir in model_dirs:
+            candidates.extend([
+                mdir / "cnn_v2_best.keras",
+                mdir / "cnn_flood_classifier_phase3.keras",
+                mdir / "cnn_flood_classifier.h5",
+            ])
+            candidates.extend(sorted(mdir.glob("cnn_v2_seed*.keras"), reverse=True))
+
         for checkpoint in candidates:
             if checkpoint.is_file():
                 try:
@@ -145,7 +168,7 @@ try:
                     return model
                 except Exception as exc:
                     logger.warning("Could not load classifier checkpoint %s: %s", checkpoint, exc)
-        logger.warning("No usable trained CNN checkpoint found in %s", model_dir)
+        logger.warning("No usable trained CNN checkpoint found in %s", model_dirs)
         return None
 
     HAS_TENSORFLOW = True
@@ -164,11 +187,13 @@ except ImportError:
     def load_trained_model():
         return None
 
+_TEMPERATURE = 0.8723
+_OPTIMAL_THRESHOLD = 0.5900
+
 
 def predict_flood_probability(image_array: np.ndarray, model=None) -> dict:
     """
-    Run flood classification on a preprocessed image.
-    A missing checkpoint is reported explicitly rather than producing a random score.
+    Run flood classification on a preprocessed image with temperature scaling.
 
     Args:
         image_array : np.ndarray of shape (H, W, 3) or (1, H, W, 3)
@@ -192,13 +217,25 @@ def predict_flood_probability(image_array: np.ndarray, model=None) -> dict:
             import tensorflow as tf
             image_array = tf.image.resize(image_array, target_size).numpy()
         prediction = model.predict(image_array, verbose=0)
-        prob = float(prediction[0][0])
+        raw_prob = float(prediction[0][0])
+
+        # Temperature scaling on logit
+        eps = 1e-7
+        p_clip = np.clip(raw_prob, eps, 1.0 - eps)
+        logit = np.log(p_clip / (1.0 - p_clip))
+        calibrated_prob = float(1.0 / (1.0 + np.exp(-logit / _TEMPERATURE)))
+        confidence = float(min(1.0, abs(calibrated_prob - _OPTIMAL_THRESHOLD) * 2.0))
+        is_flood = bool(calibrated_prob >= _OPTIMAL_THRESHOLD)
     else:
         raise RuntimeError("Trained flood classifier is unavailable (TensorFlow or checkpoint missing).")
 
     return {
-        "flood_probability": round(prob, 4),
-        "confidence": round(abs(prob - 0.5) * 2, 4),   # distance from decision boundary
-        "model": "FloodCNN-MobileNetV2-Transfer",
-        "input_shape": f"{INPUT_SHAPE[0]}x{INPUT_SHAPE[1]}x{INPUT_SHAPE[2]}",
+        "flood_probability": round(calibrated_prob, 4),
+        "raw_probability": round(raw_prob, 4),
+        "confidence": round(confidence, 4),
+        "flood_detected": is_flood,
+        "temperature": _TEMPERATURE,
+        "optimal_threshold": _OPTIMAL_THRESHOLD,
+        "model": "FloodCNN-MobileNetV2-Transfer (Calibrated)",
+        "input_shape": f"{target_size[0]}x{target_size[1]}x3",
     }

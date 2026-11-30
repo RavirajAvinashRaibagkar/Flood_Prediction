@@ -1,0 +1,124 @@
+{
+  "sar_baseline": {
+    "train": {
+      "accuracy": 0.7103,
+      "precision": 0.7635,
+      "recall": 0.4853,
+      "f1": 0.5934,
+      "roc_auc": 0.8201,
+      "pr_auc": 0.7776
+    },
+    "val": {
+      "accuracy": 0.7631,
+      "precision": 0.834,
+      "recall": 0.5877,
+      "f1": 0.6895,
+      "roc_auc": 0.8599,
+      "pr_auc": 0.8475
+    },
+    "test": {
+      "accuracy": 0.7543,
+      "precision": 0.8251,
+      "recall": 0.5849,
+      "f1": 0.6845,
+      "roc_auc": 0.8594,
+      "pr_auc": 0.8437
+    },
+    "bolivia": {
+      "accuracy": 0.7955,
+      "precision": 0.8983,
+      "recall": 0.7162,
+      "f1": 0.797,
+      "roc_auc": 0.9077,
+      "pr_auc": 0.8413
+    }
+  },
+  "cnn_classifier": {
+    "model_file": "cnn_flood_classifier_phase3.keras",
+    "input_shape": [
+      224,
+      224
+    ],
+    "optimal_threshold": 0.05,
+    "temperature": 10.0,
+    "metrics_raw_th05": {},
+    "metrics_calibrated": {
+      "train": {
+        "accuracy": 0.6136,
+        "precision": 0.9832,
+        "recall": 0.1149,
+        "f1": 0.2058,
+        "roc_auc": 0.784,
+        "pr_auc": 0.7611,
+        "brier_score": 0.2826,
+        "confusion_matrix": [
+          [
+            1317,
+            2
+          ],
+          [
+            901,
+            117
+          ]
+        ]
+      },
+      "val": {
+        "accuracy": 0.6172,
+        "precision": 1.0,
+        "recall": 0.1448,
+        "f1": 0.253,
+        "roc_auc": 0.8645,
+        "pr_auc": 0.8491,
+        "brier_score": 0.2781,
+        "confusion_matrix": [
+          [
+            443,
+            0
+          ],
+          [
+            307,
+            52
+          ]
+        ]
+      },
+      "test": {
+        "accuracy": 0.6204,
+        "precision": 0.9697,
+        "recall": 0.1725,
+        "f1": 0.2929,
+        "roc_auc": 0.8388,
+        "pr_auc": 0.8357,
+        "brier_score": 0.2756,
+        "confusion_matrix": [
+          [
+            441,
+            2
+          ],
+          [
+            307,
+            64
+          ]
+        ]
+      },
+      "bolivia": {
+        "accuracy": 0.5379,
+        "precision": 1.0,
+        "recall": 0.1757,
+        "f1": 0.2989,
+        "roc_auc": 0.8993,
+        "pr_auc": 0.9164,
+        "brier_score": 0.3288,
+        "confusion_matrix": [
+          [
+            58,
+            0
+          ],
+          [
+            61,
+            13
+          ]
+        ]
+      }
+    }
+  }
+}

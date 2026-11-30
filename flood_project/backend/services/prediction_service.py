@@ -172,7 +172,7 @@ class PredictionService:
                 "status": "success",
                 "flood_probability": round(prob, 4),
                 "confidence": round(float(pred.get("confidence", 0.8)), 4),
-                "flood_detected": bool(prob >= 0.5),
+                "flood_detected": bool(pred.get("flood_detected", prob >= 0.5)),
                 "water_area_fraction": round(water_pixels, 4),
                 "model": pred.get("model", "FloodCNN-MobileNetV2-Transfer"),
                 "image_resolution": [img.width, img.height],
