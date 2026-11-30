@@ -1,10 +1,10 @@
 {
   "model": "FloodCNN-MobileNetV2-Transfer",
   "input_resolution": [
-    128,
-    128
+    224,
+    224
   ],
-  "temperature": 0.8723,
-  "optimal_threshold": 0.59,
+  "temperature": 10.0,
+  "optimal_threshold": 0.05,
   "status": "production_calibrated"
 }

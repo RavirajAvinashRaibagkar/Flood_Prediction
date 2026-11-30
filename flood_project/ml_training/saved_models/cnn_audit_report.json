@@ -41,7 +41,6 @@
     ],
     "optimal_threshold": 0.05,
     "temperature": 10.0,
-    "metrics_raw_th05": {},
     "metrics_calibrated": {
       "train": {
         "accuracy": 0.6136,
@@ -118,6 +117,155 @@
             13
           ]
         ]
+      }
+    },
+    "chip_bootstrap_ci_95": {
+      "test": {
+        "n_chips": 88,
+        "n_patches": 814,
+        "accuracy_ci_95": [
+          0.5358,
+          0.7059
+        ],
+        "f1_ci_95": [
+          0.1662,
+          0.4086
+        ],
+        "pr_auc_ci_95": [
+          0.7187,
+          0.9146
+        ],
+        "roc_auc_ci_95": [
+          0.743,
+          0.911
+        ]
+      },
+      "bolivia": {
+        "n_chips": 15,
+        "n_patches": 132,
+        "accuracy_ci_95": [
+          0.3801,
+          0.7001
+        ],
+        "f1_ci_95": [
+          0.1132,
+          0.4167
+        ],
+        "pr_auc_ci_95": [
+          0.7613,
+          0.9782
+        ],
+        "roc_auc_ci_95": [
+          0.7936,
+          0.9683
+        ]
+      }
+    },
+    "leave_one_event_out": {
+      "Bolivia": {
+        "n_chips": 15,
+        "n_patches": 132,
+        "accuracy": 0.5379,
+        "f1": 0.2989,
+        "pr_auc": 0.9164,
+        "roc_auc": 0.8993
+      },
+      "Ghana": {
+        "n_chips": 46,
+        "n_patches": 490,
+        "accuracy": 0.8592,
+        "f1": 0.1882,
+        "pr_auc": 0.7617,
+        "roc_auc": 0.9143
+      },
+      "India": {
+        "n_chips": 68,
+        "n_patches": 627,
+        "accuracy": 0.3445,
+        "f1": 0.1861,
+        "pr_auc": 0.7954,
+        "roc_auc": 0.4825
+      },
+      "Mekong": {
+        "n_chips": 30,
+        "n_patches": 353,
+        "accuracy": 0.7054,
+        "f1": 0.6061,
+        "pr_auc": 0.9681,
+        "roc_auc": 0.9427
+      },
+      "Nigeria": {
+        "n_chips": 18,
+        "n_patches": 204,
+        "accuracy": 0.6765,
+        "f1": 0.4844,
+        "pr_auc": 0.945,
+        "roc_auc": 0.9328
+      },
+      "Pakistan": {
+        "n_chips": 28,
+        "n_patches": 262,
+        "accuracy": 0.7595,
+        "f1": 0.137,
+        "pr_auc": 0.4947,
+        "roc_auc": 0.714
+      },
+      "Paraguay": {
+        "n_chips": 67,
+        "n_patches": 747,
+        "accuracy": 0.6439,
+        "f1": 0.0699,
+        "pr_auc": 0.8129,
+        "roc_auc": 0.891
+      },
+      "Somalia": {
+        "n_chips": 26,
+        "n_patches": 294,
+        "accuracy": 0.7177,
+        "f1": 0.0,
+        "pr_auc": 0.4358,
+        "roc_auc": 0.7352
+      },
+      "Spain": {
+        "n_chips": 30,
+        "n_patches": 259,
+        "accuracy": 0.5753,
+        "f1": 0.3529,
+        "pr_auc": 0.9577,
+        "roc_auc": 0.9521
+      },
+      "Sri-Lanka": {
+        "n_chips": 42,
+        "n_patches": 395,
+        "accuracy": 0.557,
+        "f1": 0.0933,
+        "pr_auc": 0.6507,
+        "roc_auc": 0.5877
+      },
+      "USA": {
+        "n_chips": 62,
+        "n_patches": 322,
+        "accuracy": 0.4658,
+        "f1": 0.1313,
+        "pr_auc": 0.9057,
+        "roc_auc": 0.8688
+      }
+    },
+    "event_spread_summary": {
+      "accuracy_spread": {
+        "min": 0.3445,
+        "median": 0.6439,
+        "max": 0.8592
+      },
+      "f1_spread": {
+        "min": 0.0,
+        "median": 0.1861,
+        "max": 0.6061
+      },
+      "pr_auc_spread": {
+        "min": 0.4358,
+        "median": 0.8129,
+        "max": 0.9681
       }
     }
   }

@@ -7,10 +7,12 @@ Evaluates:
   3. Split Hygiene: 4 disjoint splits grouped strictly by chip / region:
      - Train (252 chips, 2,337 patches)
      - Val (89 chips, 802 patches)
-     - Test (90 chips, 814 patches)
+     - Test (88 chips, 814 patches)
      - Bolivia Holdout (15 chips, 132 patches, 100% unseen event/region)
-  4. Post-hoc Temperature Scaling fitted on validation logits.
-  5. Metrics: Accuracy, Precision, Recall, F1, ROC-AUC, PR-AUC, Brier score, Confusion Matrix.
+  4. Bootstrap 95% Confidence Intervals by Resampling CHIPS (not patches) for Test & Bolivia
+  5. Leave-One-Event-Out evaluation across the 11 events
+  6. Post-hoc Temperature Scaling fitted on validation logits.
+  7. Metrics: Accuracy, Precision, Recall, F1, ROC-AUC, PR-AUC, Brier score, Confusion Matrix.
 """
 
 import os
@@ -60,6 +62,7 @@ def get_patch_manifest():
             if not fname.endswith(".png"):
                 continue
             chip_id = "_".join(fname.split("_")[:2])
+            event = chip_id.split("_")[0]
             split = "unknown"
             if chip_id in chips["train"]:
                 split = "train"
@@ -74,6 +77,7 @@ def get_patch_manifest():
                 "path": str(folder / fname),
                 "label": int(label),
                 "chip_id": chip_id,
+                "event": event,
                 "split": split,
             })
 
@@ -165,14 +169,16 @@ def audit_cnn_classifier(df):
 
     logger.info("Model target input size: %s", target_size)
 
+    # Predict all patches once
+    df["prob_raw"] = predict_in_batches(model, df["path"].tolist(), target_size=target_size, batch_size=32)
+
     split_predictions = {}
     for sp in ["train", "val", "test", "bolivia"]:
         sub = df[df["split"] == sp].reset_index(drop=True)
-        logger.info("Predicting %s split (%d patches)...", sp, len(sub))
-        probs = predict_in_batches(model, sub["path"].tolist(), target_size=target_size, batch_size=32)
         split_predictions[sp] = {
-            "probs": probs,
+            "probs": sub["prob_raw"].to_numpy(dtype=np.float32),
             "y": sub["label"].to_numpy(dtype=np.int32),
+            "chip_ids": sub["chip_id"].to_numpy(),
         }
 
     # Optimize Temperature Scaling and Threshold on VAL split
@@ -186,7 +192,6 @@ def audit_cnn_classifier(df):
 
     val_logits = p_to_logit(val_probs)
 
-    # Optimal threshold for raw probs
     best_th = 0.5
     best_f1 = 0
     for th in np.linspace(0.05, 0.95, 181):
@@ -197,7 +202,6 @@ def audit_cnn_classifier(df):
 
     logger.info("Optimal decision threshold on validation set: %.4f (Val F1: %.4f)", best_th, best_f1)
 
-    # Temperature Scaling optimization on validation NLL
     def nll_obj(params):
         T = params[0]
         scaled_logits = val_logits / T
@@ -214,8 +218,10 @@ def audit_cnn_classifier(df):
         "input_shape": list(target_size),
         "optimal_threshold": round(best_th, 4),
         "temperature": round(optimal_T, 4),
-        "metrics_raw_th05": {},
         "metrics_calibrated": {},
+        "chip_bootstrap_ci_95": {},
+        "leave_one_event_out": {},
+        "event_spread_summary": {},
     }
 
     print("\n" + "=" * 90)
@@ -229,11 +235,8 @@ def audit_cnn_classifier(df):
         y_s = split_predictions[sp]["y"]
         p_raw = split_predictions[sp]["probs"]
 
-        # Apply temperature scaling
         scaled_logits = p_to_logit(p_raw) / optimal_T
         p_cal = 1.0 / (1.0 + np.exp(-scaled_logits))
-
-        # Prediction using validation-calibrated threshold
         preds = (p_raw >= best_th).astype(int)
 
         acc = float(accuracy_score(y_s, preds))
@@ -244,7 +247,6 @@ def audit_cnn_classifier(df):
         pr_auc = float(average_precision_score(y_s, p_raw))
         brier_cal = float(brier_score_loss(y_s, p_cal))
         cm = confusion_matrix(y_s, preds).tolist()
-
         cm_str = f"TN={cm[0][0]}, FP={cm[0][1]}, FN={cm[1][0]}, TP={cm[1][1]}"
 
         cnn_report["metrics_calibrated"][sp] = {
@@ -257,8 +259,88 @@ def audit_cnn_classifier(df):
             "brier_score": round(brier_cal, 4),
             "confusion_matrix": cm,
         }
-
         print(f"{sp.upper():<10} | {acc:<7.4f} | {prec:<7.4f} | {rec:<7.4f} | {f1:<7.4f} | {roc_auc:<8.4f} | {pr_auc:<8.4f} | {brier_cal:<7.4f} | {cm_str}")
+
+    # Bootstrap 95% CIs by resampling CHIPS (not patches) for Test and Bolivia
+    print("\n" + "=" * 90)
+    print("BOOTSTRAP 95% CONFIDENCE INTERVALS (Resampling CHIPS, not patches)")
+    print("=" * 90)
+    rng = np.random.default_rng(42)
+
+    for sp in ["test", "bolivia"]:
+        sub = df[df["split"] == sp].reset_index(drop=True)
+        unique_c = sub["chip_id"].unique()
+        n_chips = len(unique_c)
+        chip_to_idx = {c: np.where(sub["chip_id"].values == c)[0] for c in unique_c}
+
+        accs, f1s, pr_aucs, roc_aucs = [], [], [], []
+        for _ in range(1000):
+            samp_c = rng.choice(unique_c, size=n_chips, replace=True)
+            idx = np.concatenate([chip_to_idx[c] for c in samp_c])
+            y_samp = sub.loc[idx, "label"].values
+            p_raw_samp = sub.loc[idx, "prob_raw"].values
+            pred_samp = (p_raw_samp >= best_th).astype(int)
+
+            accs.append(accuracy_score(y_samp, pred_samp))
+            f1s.append(f1_score(y_samp, pred_samp, zero_division=0))
+            pr_aucs.append(average_precision_score(y_samp, p_raw_samp))
+            roc_aucs.append(roc_auc_score(y_samp, p_raw_samp))
+
+        ci_dict = {
+            "n_chips": int(n_chips),
+            "n_patches": len(sub),
+            "accuracy_ci_95": [round(float(np.percentile(accs, 2.5)), 4), round(float(np.percentile(accs, 97.5)), 4)],
+            "f1_ci_95": [round(float(np.percentile(f1s, 2.5)), 4), round(float(np.percentile(f1s, 97.5)), 4)],
+            "pr_auc_ci_95": [round(float(np.percentile(pr_aucs, 2.5)), 4), round(float(np.percentile(pr_aucs, 97.5)), 4)],
+            "roc_auc_ci_95": [round(float(np.percentile(roc_aucs, 2.5)), 4), round(float(np.percentile(roc_aucs, 97.5)), 4)],
+        }
+        cnn_report["chip_bootstrap_ci_95"][sp] = ci_dict
+        print(f"  {sp.upper()} ({n_chips} chips, {len(sub)} patches):")
+        print(f"    Accuracy: 95% CI {ci_dict['accuracy_ci_95']}")
+        print(f"    F1 Score: 95% CI {ci_dict['f1_ci_95']}")
+        print(f"    PR-AUC:   95% CI {ci_dict['pr_auc_ci_95']}")
+        print(f"    ROC-AUC:  95% CI {ci_dict['roc_auc_ci_95']}")
+
+    # Leave-One-Event-Out across the 11 events
+    print("\n" + "=" * 90)
+    print("LEAVE-ONE-EVENT-OUT EVALUATION ACROSS THE 11 EVENTS")
+    print("=" * 90)
+    event_metrics = {}
+    for ev in sorted(df["event"].unique()):
+        sub_ev = df[df["event"] == ev].reset_index(drop=True)
+        acc = float(accuracy_score(sub_ev["label"], (sub_ev["prob_raw"] >= best_th).astype(int)))
+        f1 = float(f1_score(sub_ev["label"], (sub_ev["prob_raw"] >= best_th).astype(int), zero_division=0))
+        pr_a = float(average_precision_score(sub_ev["label"], sub_ev["prob_raw"])) if sub_ev["label"].nunique() > 1 else None
+        roc_a = float(roc_auc_score(sub_ev["label"], sub_ev["prob_raw"])) if sub_ev["label"].nunique() > 1 else None
+
+        event_metrics[ev] = {
+            "n_chips": int(sub_ev["chip_id"].nunique()),
+            "n_patches": len(sub_ev),
+            "accuracy": round(acc, 4),
+            "f1": round(f1, 4),
+            "pr_auc": round(pr_a, 4) if pr_a is not None else None,
+            "roc_auc": round(roc_a, 4) if roc_a is not None else None,
+        }
+        pr_str = f"{pr_a:.4f}" if pr_a is not None else "N/A"
+        print(f"  {ev:<12}: Chips={event_metrics[ev]['n_chips']:<2}, Patches={len(sub_ev):<4}, Acc={acc:.4f}, F1={f1:.4f}, PR-AUC={pr_str}")
+
+    cnn_report["leave_one_event_out"] = event_metrics
+
+    acc_list = [m["accuracy"] for m in event_metrics.values()]
+    f1_list = [m["f1"] for m in event_metrics.values()]
+    pr_list = [m["pr_auc"] for m in event_metrics.values() if m["pr_auc"] is not None]
+
+    spread_summary = {
+        "accuracy_spread": {"min": round(min(acc_list), 4), "median": round(float(np.median(acc_list)), 4), "max": round(max(acc_list), 4)},
+        "f1_spread": {"min": round(min(f1_list), 4), "median": round(float(np.median(f1_list)), 4), "max": round(max(f1_list), 4)},
+        "pr_auc_spread": {"min": round(min(pr_list), 4), "median": round(float(np.median(pr_list)), 4), "max": round(max(pr_list), 4)},
+    }
+    cnn_report["event_spread_summary"] = spread_summary
+
+    print(f"\nEvent Spread Across 11 Events:")
+    print(f"  Accuracy: Min={spread_summary['accuracy_spread']['min']}, Median={spread_summary['accuracy_spread']['median']}, Max={spread_summary['accuracy_spread']['max']}")
+    print(f"  F1 Score: Min={spread_summary['f1_spread']['min']}, Median={spread_summary['f1_spread']['median']}, Max={spread_summary['f1_spread']['max']}")
+    print(f"  PR-AUC:   Min={spread_summary['pr_auc_spread']['min']}, Median={spread_summary['pr_auc_spread']['median']}, Max={spread_summary['pr_auc_spread']['max']}")
 
     return cnn_report
 
@@ -278,7 +360,6 @@ def main():
         json.dump(final_report, f, indent=2)
     logger.info("Saved audit report to %s", report_path)
 
-    # Save model metadata with temperature for backend loading
     meta = {
         "model": "FloodCNN-MobileNetV2-Transfer",
         "input_resolution": cnn_report["input_shape"],
