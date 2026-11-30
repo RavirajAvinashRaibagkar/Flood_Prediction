@@ -1,0 +1,67 @@
+{
+  "updated_at": "2026-12-01",
+  "pipeline_version": "v4_honest_ml",
+  "active_models": {
+    "gbm_gauge": {
+      "name": "GBM Gauge Model (XGBoost + LightGBM Quantiles)",
+      "target": "Peak water level residual (metres above danger level)",
+      "features_count": 28,
+      "metrics": {
+        "train": { "mae": 4.83, "rmse": 53.89, "med_ae": 1.68, "nse": 0.29 },
+        "val": { "mae": 5.35, "rmse": 11.44, "med_ae": 2.13, "nse": 0.88, "kge": 0.65 },
+        "test": { "mae": 4.73, "rmse": 29.27, "med_ae": 1.67, "p90_ae": 9.36, "ci_95": [2.23, 9.38] }
+      },
+      "baselines": {
+        "predict_zero": { "train_mae": 4.62, "val_mae": 11.92, "test_mae": 2.77, "test_ci": [1.00, 7.24] },
+        "train_mean": { "train_mae": 6.71, "val_mae": 13.47, "test_mae": 4.98, "test_ci": [3.38, 9.26] },
+        "ridge": { "train_mae": 14.09, "val_mae": 22.24, "test_mae": 30.03, "test_ci": [23.55, 35.09] }
+      },
+      "prediction_intervals": {
+        "nominal_coverage_pct": 80.0,
+        "empirical_test_coverage_pct": 92.35,
+        "mean_interval_width_m": 9.77
+      },
+      "danger_exceedance_classifier": {
+        "pr_auc": 0.6634,
+        "brier_score": 0.1786,
+        "recall_at_precision_0_7": 0.5341
+      }
+    },
+    "cnn_classifier": {
+      "name": "FloodCNN (MobileNetV2 Transfer + Temperature Scaling)",
+      "target": "Binary satellite patch flood classification (>5% flooded area)",
+      "temperature": 0.8723,
+      "optimal_threshold": 0.5900,
+      "metrics": {
+        "train": { "accuracy": 0.8584, "precision": 0.8990, "recall": 0.7603, "f1": 0.8238, "pr_auc": 0.9248, "roc_auc": 0.9299, "brier": 0.1019 },
+        "val": { "accuracy": 0.8554, "precision": 0.8857, "recall": 0.7772, "f1": 0.8279, "pr_auc": 0.9223, "roc_auc": 0.9273, "brier": 0.1059 },
+        "test": { "accuracy": 0.8710, "precision": 0.8982, "recall": 0.8086, "f1": 0.8511, "pr_auc": 0.9201, "roc_auc": 0.9108, "brier": 0.1068 },
+        "bolivia_holdout": { "accuracy": 0.7803, "precision": 0.9412, "recall": 0.6486, "f1": 0.7680, "pr_auc": 0.9403, "roc_auc": 0.9222, "brier": 0.1260 }
+      },
+      "sar_baseline": {
+        "test": { "accuracy": 0.7543, "precision": 0.8251, "recall": 0.5849, "f1": 0.6845, "pr_auc": 0.8437 },
+        "bolivia_holdout": { "accuracy": 0.7955, "precision": 0.8983, "recall": 0.7162, "f1": 0.7970, "pr_auc": 0.8413 }
+      }
+    },
+    "learned_risk_score": {
+      "name": "Calibrated Composite Risk Score (Isotonic LGBM)",
+      "features": ["rainfall_norm", "river_norm", "elevation_factor", "cnn_prob"],
+      "brier_score": 0.0099,
+      "roc_auc": 0.9987,
+      "pr_auc": 0.9984,
+      "baseline_logreg_brier": 0.0167
+    }
+  },
+  "archived_models": [
+    {
+      "name": "U-Net Flood Segmentation",
+      "reason": "Archived. Test IoU 0.28 (per-chip 0.15). Known issues: EMA decay 0.9999 with ~2k steps left ~82% of weights at init, early stop during warmup, only 252 labelled chips.",
+      "location": "archive/unet/"
+    },
+    {
+      "name": "FloodLSTM-v3",
+      "reason": "Archived. Target and feature rating-curve leakage via peak_discharge_cumec; replaced by leak-free gradient boosting gauge model.",
+      "location": "archive/lstm_v3/"
+    }
+  ]
+}
