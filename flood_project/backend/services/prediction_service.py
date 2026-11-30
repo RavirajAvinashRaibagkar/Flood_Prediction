@@ -11,9 +11,10 @@ logger = logging.getLogger(__name__)
 # ML model stubs (will use real models when available)
 try:
     from models.cnn_flood_classifier import predict_flood_probability, load_trained_model as load_cnn_model
-    from models.lstm_water_prediction import load_trained_model as load_lstm_model
+    from models.gbm_gauge_model import load_trained_model as load_gbm_model, predict_water_level, FEATURE_NAMES, FEATURES
     HAS_MODELS = True
-except Exception:
+except Exception as e:
+    logger.warning(f"Model import error: {e}")
     HAS_MODELS = False
 
 from services.weather_service import fetch_open_meteo
@@ -24,7 +25,8 @@ from services.elevation_service import get_elevation
 class PredictionService:
     def __init__(self):
         self.cnn_classifier = None
-        self.lstm_model = None
+        self.gbm_model = None
+        self.lstm_model = None  # Backward-compatibility alias
 
         if HAS_MODELS:
             try:
@@ -32,9 +34,10 @@ class PredictionService:
             except Exception as exc:
                 logger.exception("Unable to load trained CNN model: %s", exc)
             try:
-                self.lstm_model = load_lstm_model()
+                self.gbm_model = load_gbm_model()
+                self.lstm_model = self.gbm_model
             except Exception as exc:
-                logger.exception("Unable to load trained LSTM model: %s", exc)
+                logger.exception("Unable to load trained GBM gauge model: %s", exc)
 
     async def compute_risk_score(self, lat: float, lng: float) -> dict:
         """
@@ -181,30 +184,19 @@ class PredictionService:
             raise ValueError(f"Invalid image format or processing error: {e}")
 
     def predict_timeseries(self, contents: bytes) -> dict:
-        """Run LSTM gauge water level forecast on uploaded time-series CSV bytes."""
+        """Run GBM gauge water level forecast on uploaded time-series / tabular CSV bytes."""
         import io
         import pandas as pd
-        from models.lstm_water_prediction import FEATURE_NAMES, FEATURES, predict_water_level
+        from models.gbm_gauge_model import FEATURE_NAMES, predict_water_level
 
         try:
             df = pd.read_csv(io.BytesIO(contents))
-            missing = [name for name in FEATURE_NAMES if name not in df.columns]
-            if missing:
-                raise ValueError("CSV is missing required model features: " + ", ".join(missing))
-            if len(df) < 10:
-                raise ValueError("CSV must contain at least 10 rows (one per input timestep).")
+            if df.empty:
+                raise ValueError("Uploaded CSV is empty.")
 
-            # Use the latest ten rows in the model's documented feature order.
-            seq = np.zeros((10, FEATURES), dtype=np.float32)
-            for j, feat in enumerate(FEATURE_NAMES):
-                values = pd.to_numeric(df[feat], errors="coerce").tail(10).to_numpy()
-                if not np.isfinite(values).all():
-                    raise ValueError(f"Feature '{feat}' contains missing or non-numeric values in the latest 10 rows.")
-                seq[:, j] = values
-
-            result = predict_water_level(seq, model=self.lstm_model)
+            result = predict_water_level(df, model=self.gbm_model)
             result["input_samples"] = len(df)
-            result["columns_detected"] = FEATURE_NAMES
+            result["columns_detected"] = [c for c in df.columns if c in FEATURE_NAMES]
             return result
         except Exception as e:
             logger.error(f"Time-series prediction failed: {e}")

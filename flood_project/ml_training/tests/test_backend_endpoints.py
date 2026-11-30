@@ -23,15 +23,15 @@ client = TestClient(app)
 class TestBackendAPI:
 
     def test_health_endpoint(self):
-        """GET /health must return model_version v3, feature_spec_hash, and training_date."""
+        """GET /health must return model_version v4, feature_spec_hash, and training_date."""
         resp = client.get("/health")
         assert resp.status_code == 200, f"Expected 200, got {resp.status_code}: {resp.text}"
         data = resp.json()
         assert data["status"] == "healthy"
-        assert data["model_version"] == "v3"
+        assert data["model_version"] == "v4"
         assert "feature_spec_hash" in data
         assert len(data["feature_spec_hash"]) > 0
-        assert data["feature_count"] == 11
+        assert data["feature_count"] == 28
         assert "training_date" in data
         assert "antecedent_precipitation_index" in data["features"]
 

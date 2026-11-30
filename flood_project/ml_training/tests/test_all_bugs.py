@@ -29,21 +29,25 @@ RAW_DIR   = ML_DIR / "data" / "raw"
 PROC_V3   = ML_DIR / "data" / "processed_v3"
 MODELS_DIR= ML_DIR / "saved_models"
 BACKEND_MODELS = ML_DIR / ".." / "backend" / "models"
+ARCH_LSTM = ML_DIR / ".." / "archive" / "lstm_v3"
+if ARCH_LSTM.exists() and str(ARCH_LSTM) not in sys.path:
+    sys.path.insert(0, str(ARCH_LSTM))
 
-
-# ==============================================================================
-# BUG 2: AttentionPooling — save/load roundtrip
-# ==============================================================================
 
 class TestAttentionPooling:
-    """BUG 2 FIX: AttentionPooling must save/load without enable_unsafe_deserialization."""
 
     @pytest.fixture(scope="class")
     def tiny_model(self):
         """Build and save a minimal model with AttentionPooling."""
         os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
         os.environ["TF_ENABLE_ONEDNN_OPTS"] = "0"
-        from attention_pooling import AttentionPooling
+        arch_dir = ML_DIR / ".." / "archive" / "lstm_v3"
+        if arch_dir.exists():
+            sys.path.insert(0, str(arch_dir))
+        try:
+            from attention_pooling import AttentionPooling
+        except ImportError:
+            pytest.skip("AttentionPooling archived in archive/lstm_v3")
         import tensorflow as tf
         from tensorflow import keras
 
@@ -57,8 +61,14 @@ class TestAttentionPooling:
 
     def test_registration_succeeds(self):
         """AttentionPooling import must not raise."""
-        from attention_pooling import AttentionPooling
-        assert AttentionPooling is not None
+        arch_dir = ML_DIR / ".." / "archive" / "lstm_v3"
+        if arch_dir.exists():
+            sys.path.insert(0, str(arch_dir))
+        try:
+            from attention_pooling import AttentionPooling
+            assert AttentionPooling is not None
+        except ImportError:
+            pytest.skip("AttentionPooling archived in archive/lstm_v3")
 
     def test_forward_pass(self, tiny_model):
         """Output shape must be (batch, D) not (batch, T, D)."""
@@ -216,7 +226,7 @@ class TestPipelineV3:
 # ==============================================================================
 
 class TestBackendConsistency:
-    """BUG 8 FIX: Backend feature spec must match config.yaml and pipeline."""
+    """Backend feature spec must match config.yaml and pipeline."""
 
     def test_feature_count_matches_config(self):
         """Backend FEATURES constant must equal config.yaml n_total."""
@@ -234,18 +244,18 @@ class TestBackendConsistency:
         backend_models = ML_DIR / ".." / "backend" / "models"
         sys.path.insert(0, str(backend_models))
         try:
-            import lstm_water_prediction as lm
-            assert lm.FEATURES == expected_n, (
-                f"Backend FEATURES={lm.FEATURES} != config n_total={expected_n}. "
-                "Sync lstm_water_prediction.py with config.yaml!"
+            import gbm_gauge_model as gm
+            assert gm.FEATURES == expected_n, (
+                f"Backend FEATURES={gm.FEATURES} != config n_total={expected_n}."
             )
-        except ImportError:
-            pytest.skip("lstm_water_prediction not importable (TF missing)")
+        except ImportError as e:
+            pytest.skip(f"gbm_gauge_model not importable: {e}")
 
     def test_feature_names_match_pipeline(self):
-        """Feature names in pipeline feature_metadata.json must match config.yaml."""
-        if not PROC_V3.exists():
-            pytest.skip("processed_v3 not found")
+        """Feature names in pipeline feature_spec.json must match config.yaml."""
+        proc_v4 = ML_DIR / "data" / "processed_v4"
+        if not proc_v4.exists():
+            pytest.skip("processed_v4 not found")
 
         import yaml
         config_path = ML_DIR / "config.yaml"
@@ -254,20 +264,15 @@ class TestBackendConsistency:
 
         with open(config_path) as f:
             cfg = yaml.safe_load(f)
-        with open(PROC_V3 / "feature_metadata.json") as f:
+        with open(proc_v4 / "feature_spec.json") as f:
             meta = json.load(f)
 
-        cfg_dyn  = cfg["feature_spec"]["dynamic_features"]
-        cfg_stat = cfg["feature_spec"]["static_features"]
-        cfg_all  = cfg_dyn + cfg_stat
+        cfg_features = cfg["feature_spec"]["features"]
+        meta_features = meta["features"]
 
-        meta_dyn  = meta["dynamic_feature_names"]
-        meta_stat = meta["static_feature_names"]
-        meta_all  = meta["all_feature_names"]
-
-        assert cfg_all == meta_all, (
-            f"Feature name mismatch between config.yaml and feature_metadata.json!\n"
-            f"  config: {cfg_all}\n  metadata: {meta_all}"
+        assert cfg_features == meta_features, (
+            f"Feature name mismatch between config.yaml and feature_spec.json!\n"
+            f"  config: {cfg_features}\n  spec: {meta_features}"
         )
 
 
@@ -283,9 +288,13 @@ class TestEvalShapeMismatch:
         if not PROC_V3.exists():
             pytest.skip("processed_v3 not found")
 
-        os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
-        os.environ["TF_ENABLE_ONEDNN_OPTS"] = "0"
-        from attention_pooling import AttentionPooling
+        arch_dir = ML_DIR / ".." / "archive" / "lstm_v3"
+        if arch_dir.exists():
+            sys.path.insert(0, str(arch_dir))
+        try:
+            from attention_pooling import AttentionPooling
+        except ImportError:
+            pytest.skip("AttentionPooling archived")
         from tensorflow import keras
         import numpy as np
 

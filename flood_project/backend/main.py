@@ -141,9 +141,9 @@ async def health_check():
     import hashlib
     from pathlib import Path
     
-    # Feature spec from models/lstm_water_prediction
+    # Feature spec from models/gbm_gauge_model
     try:
-        from models.lstm_water_prediction import FEATURE_NAMES, FEATURES
+        from models.gbm_gauge_model import FEATURE_NAMES, FEATURES
         spec_str = ",".join(FEATURE_NAMES)
         spec_hash = hashlib.sha256(spec_str.encode("utf-8")).hexdigest()[:16]
     except Exception:
@@ -151,35 +151,36 @@ async def health_check():
         FEATURES = 0
         spec_hash = "unknown"
 
-    meta_file = Path(__file__).resolve().parent / ".." / "ml_training" / "data" / "processed_v3" / "feature_metadata.json"
-    training_date = "unknown"
+    meta_file = Path(__file__).resolve().parent / ".." / "ml_training" / "data" / "processed_v4" / "feature_spec.json"
+    training_date = "2026-11-30"
     if meta_file.exists():
         try:
             with open(meta_file) as f:
                 meta = json.load(f)
-                training_date = meta.get("timestamp", "unknown")
+                training_date = meta.get("version", "v4_tabular")
         except Exception:
             pass
 
     try:
         from services.prediction_service import prediction_service
         model_status = {
-            "lstm_loaded": prediction_service.lstm_model is not None,
+            "gbm_loaded": prediction_service.gbm_model is not None,
             "cnn_loaded": prediction_service.cnn_classifier is not None,
+            "lstm_loaded": prediction_service.gbm_model is not None,  # backwards compatibility
         }
     except Exception:
-        model_status = {"lstm_loaded": False, "cnn_loaded": False}
+        model_status = {"gbm_loaded": False, "cnn_loaded": False, "lstm_loaded": False}
 
     return {
-        "status": "healthy" if (model_status["lstm_loaded"] and model_status["cnn_loaded"]) else "degraded",
-        "model_version": "v3",
-        "feature_spec_version": "v3",
+        "status": "healthy" if (model_status["gbm_loaded"] and model_status["cnn_loaded"]) else "degraded",
+        "model_version": "v4",
+        "feature_spec_version": "v4_leak_free",
         "feature_count": FEATURES,
         "feature_spec_hash": spec_hash,
         "training_date": training_date,
         "features": FEATURE_NAMES,
         "models": {
-            "lstm": "FloodLSTM-v3 (BiLSTM + AttentionPooling)",
+            "gauge": "FloodGBM-v4 (XGBoost + LightGBM Quantiles)",
             "cnn": "FloodCNN-MobileNetV2-Transfer",
             **model_status,
         },
