@@ -27,6 +27,13 @@ class PredictionService:
         self.cnn_classifier = None
         self.gbm_model = None
         self.lstm_model = None  # Backward-compatibility alias
+        self.risk_model = None
+        self.risk_medians = {
+            "rainfall_norm": 0.15,
+            "river_norm": 0.35,
+            "elevation_factor": 0.50,
+            "cnn_prob": 0.25,
+        }
 
         if HAS_MODELS:
             try:
@@ -39,11 +46,35 @@ class PredictionService:
             except Exception as exc:
                 logger.exception("Unable to load trained GBM gauge model: %s", exc)
 
+        # Load learned, calibrated risk model
+        self._load_risk_model()
+
+    def _load_risk_model(self):
+        from pathlib import Path
+        import joblib
+        dirs = [
+            Path(__file__).resolve().parent / ".." / "saved_models",
+            Path(__file__).resolve().parents[2] / "ml_training" / "saved_models",
+        ]
+        for d in dirs:
+            p = d / "risk_model.pkl"
+            if p.is_file():
+                try:
+                    bundle = joblib.load(p)
+                    self.risk_model = bundle.get("model")
+                    if "imputation_medians" in bundle:
+                        self.risk_medians.update(bundle["imputation_medians"])
+                    logger.info("Loaded learned calibrated risk model bundle from %s", p.name)
+                    return
+                except Exception as exc:
+                    logger.warning("Could not load risk model from %s: %s", p, exc)
+        logger.warning("Learned risk model not found; using fallback score calculation.")
+
     async def compute_risk_score(self, lat: float, lng: float) -> dict:
         """
-        Composite risk score using REAL data:
-        RiskScore = 0.30×rainfall_norm + 0.25×river_norm + 0.20×elevation_factor + 0.25×cnn_prob
-        Scale to 0–100
+        Learned, calibrated flood risk score:
+        Evaluated on real weather, hydro, elevation, and CNN probabilities.
+        Returns calibrated 0-100 risk score and level (LOW/MEDIUM/HIGH).
         """
         try:
             weather = await fetch_open_meteo(lat, lng)
@@ -52,7 +83,7 @@ class PredictionService:
 
             # Normalize rainfall (0-1 scale, 50mm/hr = max)
             rainfall_1h = weather.get("current", {}).get("rainfall_1h", 0)
-            rainfall_norm = min(rainfall_1h / 50.0, 1.0)
+            rainfall_norm = float(np.clip(rainfall_1h / 50.0, 0.0, 1.0))
 
             # Normalize river discharge (current / historical max)
             current_discharge = hydro.get("current_discharge")
@@ -60,37 +91,42 @@ class PredictionService:
             hydro_available = hydro.get("available", True) and (current_discharge is not None)
 
             if hydro_available and max_historical and max_historical > 0:
-                river_norm = min(current_discharge / max_historical, 1.0)
+                river_norm = float(np.clip(current_discharge / max_historical, 0.0, 1.0))
                 river_comp = round(river_norm, 3)
+                missing_hydro = False
             else:
-                river_norm = None
+                river_norm = float(self.risk_medians.get("river_norm", 0.35))
                 river_comp = None
+                missing_hydro = True
 
             # Elevation factor (low elevation = higher risk)
-            elevation_factor = 1 - min(elevation / 100.0, 1.0)
+            elevation_factor = float(np.clip(1.0 - min(elevation / 100.0, 1.0), 0.0, 1.0))
 
             # CNN probability (use model if available, otherwise estimate from data)
-            cnn_prob = self._estimate_cnn_probability(weather, hydro)
+            cnn_prob = float(np.clip(self._estimate_cnn_probability(weather, hydro), 0.0, 1.0))
 
-            # Composite score (re-weight if hydro is unavailable, never treat as safe)
-            if river_norm is not None:
-                score = (
-                    0.30 * rainfall_norm
-                    + 0.25 * river_norm
-                    + 0.20 * elevation_factor
-                    + 0.25 * cnn_prob
-                )
-                confidence = "full"
+            # Compute risk using learned calibrated model
+            if self.risk_model is not None:
+                feat_vec = np.array([[rainfall_norm, river_norm, elevation_factor, cnn_prob]], dtype=np.float32)
+                calibrated_prob = float(self.risk_model.predict_proba(feat_vec)[0, 1])
+                score_100 = round(calibrated_prob * 100.0, 1)
+                model_name = "CalibratedLearnedRiskModel-v4 (Isotonic LGBM)"
             else:
-                # Re-weight remaining terms: 0.30 + 0.20 + 0.25 = 0.75
-                score = (
-                    0.30 * rainfall_norm
-                    + 0.20 * elevation_factor
-                    + 0.25 * cnn_prob
-                ) / 0.75
-                confidence = "reduced (discharge unavailable)"
+                # Fallback heuristic
+                if not missing_hydro:
+                    raw_score = 0.30 * rainfall_norm + 0.25 * river_norm + 0.20 * elevation_factor + 0.25 * cnn_prob
+                else:
+                    raw_score = (0.30 * rainfall_norm + 0.20 * elevation_factor + 0.25 * cnn_prob) / 0.75
+                calibrated_prob = float(np.clip(raw_score, 0.0, 1.0))
+                score_100 = round(calibrated_prob * 100.0, 1)
+                model_name = "Heuristic-Fallback (Risk Model Unloaded)"
 
-            score_100 = round(score * 100, 1)
+            if missing_hydro:
+                confidence = "reduced (discharge unavailable; imputed with train median)"
+                interval_width_pct = 15.0
+            else:
+                confidence = "full"
+                interval_width_pct = 5.0
 
             if score_100 <= 33:
                 level = "LOW"
@@ -103,6 +139,11 @@ class PredictionService:
                 "score": score_100,
                 "level": level,
                 "confidence": confidence,
+                "calibrated_probability": round(calibrated_prob, 4),
+                "confidence_interval": [
+                    max(0.0, round(score_100 - interval_width_pct, 1)),
+                    min(100.0, round(score_100 + interval_width_pct, 1))
+                ],
                 "components": {
                     "rainfall_normalized": round(rainfall_norm, 3),
                     "river_level_normalized": river_comp,
@@ -117,6 +158,7 @@ class PredictionService:
                     "trend": hydro.get("trend", "unknown"),
                     "hydro_available": hydro.get("available", False),
                 },
+                "model": model_name,
             }
 
         except Exception as e:

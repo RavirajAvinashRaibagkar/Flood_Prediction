@@ -1,0 +1,67 @@
+{
+  "features": [
+    "rainfall_norm",
+    "river_norm",
+    "elevation_factor",
+    "cnn_prob"
+  ],
+  "imputation_medians": {
+    "rainfall_norm": 0.15,
+    "river_norm": 0.35,
+    "elevation_factor": 0.5,
+    "cnn_prob": 0.25
+  },
+  "logistic_regression": {
+    "brier_score": 0.0167,
+    "roc_auc": 0.9979,
+    "pr_auc": 0.998
+  },
+  "calibrated_gbm": {
+    "brier_score": 0.0099,
+    "roc_auc": 0.9987,
+    "pr_auc": 0.9984,
+    "reliability_curve": [
+      {
+        "prob_pred": 0.0097,
+        "prob_true": 0.009
+      },
+      {
+        "prob_pred": 0.146,
+        "prob_true": 0.1095
+      },
+      {
+        "prob_pred": 0.2611,
+        "prob_true": 0.4167
+      },
+      {
+        "prob_pred": 0.3546,
+        "prob_true": 0.6667
+      },
+      {
+        "prob_pred": 0.4484,
+        "prob_true": 0.7143
+      },
+      {
+        "prob_pred": 0.5537,
+        "prob_true": 0.5
+      },
+      {
+        "prob_pred": 0.6344,
+        "prob_true": 0.5
+      },
+      {
+        "prob_pred": 0.7701,
+        "prob_true": 0.6
+      },
+      {
+        "prob_pred": 0.8778,
+        "prob_true": 0.8966
+      },
+      {
+        "prob_pred": 0.9951,
+        "prob_true": 0.996
+      }
+    ]
+  },
+  "model_type": "LGBMClassifier + Isotonic Calibration (GroupKFold)"
+}
