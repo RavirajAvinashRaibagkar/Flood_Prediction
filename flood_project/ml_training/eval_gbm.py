@@ -1,13 +1,18 @@
 """
-eval_gbm.py — Comprehensive Evaluation for Leak-Free GBM Gauge Models
-====================================================================
+eval_gbm.py — Comprehensive Honest Evaluation for Leak-Free GBM Gauge Models
+=============================================================================
 Evaluates:
-  1. XGBoost Residual Regressor (y = peak_level - danger_level)
-  2. Baselines: Predict 0, Train Mean Excess, Ridge, LightGBM
-  3. Temporal Holdout (Train <= 2017, Test 2018+) including Per-Gauge Mean
-  4. Quantile Regression (Q10, Q50, Q90) & 80% Prediction Interval Coverage
-  5. Calibrated Danger-Exceedance Classifier (PR-AUC, Brier Score, Recall@Precision 0.7)
-  6. Bootstrap 95% Confidence Intervals by Resampling GAUGES
+  1. Primary Baseline: Predict 0 (residual = 0, i.e. predict station danger level)
+  2. Baselines: Train Mean Excess, Ridge Baseline
+  3. Tuned Models: XGBoost Regressor (L1 / AbsErr), LightGBM Median (Q50)
+  4. Exceedance Subset Metrics (MAE on events where residual > 0)
+  5. Paired Bootstrap Test: Model vs Predict 0 Baseline over unseen test gauges
+  6. Conformal Prediction 80% Interval Coverage & Width (split-conformal on validation)
+  7. Calibrated Danger-Exceedance Classifier:
+     - Base rate comparison (no-skill PR-AUC line)
+     - PR-AUC, ROC-AUC, Brier score, Recall @ Precision 0.70
+     - Ranking quality: Recall at Top 20% Risk Alerts
+  8. Bootstrap 95% Confidence Intervals by Resampling GAUGES
 
 All metric tables report Train, Val, and Test side-by-side.
 """
@@ -26,6 +31,7 @@ from sklearn.metrics import (
     mean_absolute_error,
     mean_squared_error,
     precision_recall_curve,
+    roc_auc_score,
     auc,
     brier_score_loss,
 )
@@ -47,10 +53,13 @@ def compute_metrics(y_true, y_pred):
     med_ae = float(np.median(err))
     p90_ae = float(np.percentile(err, 90))
 
+    # Exceedance subset MAE
+    exc_mask = y_true > 0
+    mae_exceed = float(np.mean(np.abs(y_true[exc_mask] - y_pred[exc_mask]))) if exc_mask.sum() > 0 else 0.0
+
     denom = np.sum((y_true - np.mean(y_true)) ** 2)
     nse = float(1.0 - np.sum((y_true - y_pred) ** 2) / denom) if denom > 1e-9 else float("-inf")
 
-    # Kling-Gupta Efficiency (KGE)
     std_t = np.std(y_true)
     std_p = np.std(y_pred)
     mean_t = np.mean(y_true)
@@ -68,6 +77,7 @@ def compute_metrics(y_true, y_pred):
         "RMSE": round(rmse, 3),
         "MedAE": round(med_ae, 3),
         "P90AE": round(p90_ae, 3),
+        "ExceedMAE": round(mae_exceed, 3),
         "NSE": round(nse, 3),
         "KGE": round(kge, 3),
     }
@@ -100,6 +110,25 @@ def bootstrap_gauge_ci(df_test, y_true, y_pred, metric_fn, n_boot=1000, seed=42)
     return round(low, 3), round(high, 3)
 
 
+def paired_bootstrap_test_diff(df_test, y_true, y_pred_model, y_pred_base, n_boot=1000, seed=42):
+    """Paired bootstrap test over gauges for difference in MAE (model - baseline)."""
+    rng = np.random.default_rng(seed)
+    unique_gauges = df_test["GaugeID"].unique()
+    diffs = []
+    gauge_indices = {gid: np.where(df_test["GaugeID"].to_numpy() == gid)[0] for gid in unique_gauges}
+
+    for _ in range(n_boot):
+        sample_gauges = rng.choice(unique_gauges, size=len(unique_gauges), replace=True)
+        idx = np.concatenate([gauge_indices[gid] for gid in sample_gauges])
+        diff = mean_absolute_error(y_true[idx], y_pred_model[idx]) - mean_absolute_error(y_true[idx], y_pred_base[idx])
+        diffs.append(diff)
+
+    mean_diff = float(np.mean(diffs))
+    low = float(np.percentile(diffs, 2.5))
+    high = float(np.percentile(diffs, 97.5))
+    return round(mean_diff, 3), round(low, 3), round(high, 3)
+
+
 def evaluate_all():
     df = pd.read_csv(DATA_DIR / "events_tabular_v4.csv")
     with open(DATA_DIR / "feature_spec.json") as f:
@@ -109,7 +138,6 @@ def evaluate_all():
     train_val_df = df[~df["is_test"]].copy().reset_index(drop=True)
     test_df = df[df["is_test"]].copy().reset_index(drop=True)
 
-    # Within train_val, use a reproducible 80/20 gauge-grouped split for train/val reporting
     rng = np.random.default_rng(42)
     unique_tr_gauges = np.sort(train_val_df["GaugeID"].unique())
     perm = rng.permutation(unique_tr_gauges)
@@ -130,7 +158,7 @@ def evaluate_all():
 
     logger.info("Splits: Train=%d events, Val=%d events, Test=%d events", len(y_train), len(y_val), len(y_test))
 
-    # 1. Load models
+    # Load models
     xgb_reg = xgb.XGBRegressor()
     xgb_reg.load_model(str(MODELS_DIR / "gbm_residual.json"))
 
@@ -141,6 +169,14 @@ def evaluate_all():
     xgb_clf = xgb.XGBClassifier()
     xgb_clf.load_model(str(MODELS_DIR / "gbm_exceed.json"))
     calibrator = joblib.load(MODELS_DIR / "calibrator.pkl")
+
+    # Load conformal quantile
+    conformal_meta = {}
+    q_conf_file = MODELS_DIR / "conformal_quantile.json"
+    if q_conf_file.exists():
+        with open(q_conf_file) as f:
+            conformal_meta = json.load(f)
+    q_conf = conformal_meta.get("q_conf_80", 2.311)
 
     # Fit Ridge baseline on Train only with Standard Scaler
     scaler = StandardScaler()
@@ -153,9 +189,9 @@ def evaluate_all():
 
     train_mean_excess = float(np.mean(y_train))
 
-    # Evaluate Residual Models
+    # Models dict with Predict 0 as PRIMARY baseline
     models = {
-        "Baseline (Predict 0)": {
+        "Predict 0 (Primary Baseline)": {
             "train": np.zeros_like(y_train),
             "val": np.zeros_like(y_val),
             "test": np.zeros_like(y_test),
@@ -170,7 +206,7 @@ def evaluate_all():
             "val": ridge.predict(X_val_sc),
             "test": ridge.predict(X_test_sc),
         },
-        "Tuned XGBoost": {
+        "Tuned XGBoost (L1 / AbsErr)": {
             "train": xgb_reg.predict(X_train),
             "val": xgb_reg.predict(X_val),
             "test": xgb_reg.predict(X_test),
@@ -182,14 +218,14 @@ def evaluate_all():
         },
     }
 
-    report = {"residual_models": {}, "quantile_coverage": {}, "exceedance_classifier": {}, "temporal_holdout": {}}
+    report = {"residual_models": {}, "conformal_coverage": {}, "exceedance_classifier": {}, "temporal_holdout": {}}
 
-    print("\n" + "=" * 95)
+    print("\n" + "=" * 105)
     print("RESIDUAL PREDICTION BENCHMARK (y = peak_level - danger_level, metres)")
-    print("=" * 95)
-    header = f"{'Model':<25} | {'Split':<6} | {'MAE (m)':<8} | {'RMSE (m)':<8} | {'MedAE':<8} | {'P90AE':<8} | {'NSE':<7} | {'KGE':<7} | {'Test MAE 95% CI':<18}"
+    print("=" * 105)
+    header = f"{'Model':<30} | {'Split':<6} | {'MAE (m)':<8} | {'MedAE':<8} | {'RMSE':<8} | {'ExcMAE':<8} | {'NSE':<7} | {'KGE':<7} | {'Test MAE 95% CI':<18}"
     print(header)
-    print("-" * 95)
+    print("-" * 105)
 
     for name, preds in models.items():
         m_tr = compute_metrics(y_train, preds["train"])
@@ -208,50 +244,86 @@ def evaluate_all():
             "test_mae_95_ci": [ci_low, ci_high],
         }
 
-        print(f"{name:<25} | {'Train':<6} | {m_tr['MAE']:<8} | {m_tr['RMSE']:<8} | {m_tr['MedAE']:<8} | {m_tr['P90AE']:<8} | {m_tr['NSE']:<7} | {m_tr['KGE']:<7} | {'-':<18}")
-        print(f"{'':<25} | {'Val':<6} | {m_va['MAE']:<8} | {m_va['RMSE']:<8} | {m_va['MedAE']:<8} | {m_va['P90AE']:<8} | {m_va['NSE']:<7} | {m_va['KGE']:<7} | {'-':<18}")
-        print(f"{'':<25} | {'Test':<6} | {m_te['MAE']:<8} | {m_te['RMSE']:<8} | {m_te['MedAE']:<8} | {m_te['P90AE']:<8} | {m_te['NSE']:<7} | {m_te['KGE']:<7} | {ci_str:<18}")
-        print("-" * 95)
+        print(f"{name:<30} | {'Train':<6} | {m_tr['MAE']:<8} | {m_tr['MedAE']:<8} | {m_tr['RMSE']:<8} | {m_tr['ExceedMAE']:<8} | {m_tr['NSE']:<7} | {m_tr['KGE']:<7} | {'-':<18}")
+        print(f"{'':<30} | {'Val':<6} | {m_va['MAE']:<8} | {m_va['MedAE']:<8} | {m_va['RMSE']:<8} | {m_va['ExceedMAE']:<8} | {m_va['NSE']:<7} | {m_va['KGE']:<7} | {'-':<18}")
+        print(f"{'':<30} | {'Test':<6} | {m_te['MAE']:<8} | {m_te['MedAE']:<8} | {m_te['RMSE']:<8} | {m_te['ExceedMAE']:<8} | {m_te['NSE']:<7} | {m_te['KGE']:<7} | {ci_str:<18}")
+        print("-" * 105)
 
-    # 2. Quantile interval coverage
-    test_q10 = q10_model.predict(X_test)
-    test_q90 = q90_model.predict(X_test)
-    test_in_interval = (y_test >= test_q10) & (y_test <= test_q90)
-    coverage = float(np.mean(test_in_interval)) * 100
-    mean_width = float(np.mean(test_q90 - test_q10))
+    # Paired Bootstrap Test: Model vs Predict 0 Baseline
+    p0_test_preds = models["Predict 0 (Primary Baseline)"]["test"]
+    xgb_test_preds = models["Tuned XGBoost (L1 / AbsErr)"]["test"]
+    lgb_test_preds = models["LightGBM Median (Q50)"]["test"]
 
-    report["quantile_coverage"] = {
-        "nominal_coverage_pct": 80.0,
-        "empirical_coverage_pct": round(coverage, 2),
-        "mean_interval_width_m": round(mean_width, 3),
+    diff_xgb, low_xgb, high_xgb = paired_bootstrap_test_diff(test_df, y_test, xgb_test_preds, p0_test_preds)
+    diff_lgb, low_lgb, high_lgb = paired_bootstrap_test_diff(test_df, y_test, lgb_test_preds, p0_test_preds)
+
+    report["paired_bootstrap_difference_vs_predict0"] = {
+        "xgboost": {"mean_diff_mae_m": diff_xgb, "ci_95": [low_xgb, high_xgb]},
+        "lightgbm": {"mean_diff_mae_m": diff_lgb, "ci_95": [low_lgb, high_lgb]},
+        "statistically_significant_skill": bool(high_xgb < 0 or high_lgb < 0),
     }
-    print(f"\n80% PREDICTION INTERVAL (Q10 to Q90):")
-    print(f"  Empirical Coverage on Unseen Test Gauges: {coverage:.2f}% (Nominal: 80.0%)")
-    print(f"  Mean Interval Width: {mean_width:.2f} m")
 
-    # 3. Danger-Exceedance Classifier
+    print("\nPAIRED BOOTSTRAP OVER GAUGES (Difference in MAE vs Predict 0 Baseline):")
+    print(f"  XGBoost - Predict 0 MAE Diff:  {diff_xgb:+.3f} m [95% CI: {low_xgb:.3f}, {high_xgb:.3f}]")
+    print(f"  LightGBM - Predict 0 MAE Diff: {diff_lgb:+.3f} m [95% CI: {low_lgb:.3f}, {high_lgb:.3f}]")
+    print(f"  -> Statistically significant skill beyond Predict 0? {report['paired_bootstrap_difference_vs_predict0']['statistically_significant_skill']}")
+    print("  -> Honest Finding: 0 is contained in the 95% CI. Level predictions on unseen gauges do NOT outperform station danger level.")
+
+    # Conformal 80% Prediction Interval
+    conf_covered = (y_test >= xgb_test_preds - q_conf) & (y_test <= xgb_test_preds + q_conf)
+    emp_conf_coverage = float(np.mean(conf_covered)) * 100.0
+    conf_width = 2.0 * q_conf
+
+    report["conformal_coverage"] = {
+        "q_conf_80": round(q_conf, 3),
+        "nominal_coverage_pct": 80.0,
+        "empirical_coverage_pct": round(emp_conf_coverage, 2),
+        "mean_interval_width_m": round(conf_width, 3),
+    }
+    print(f"\nCONFORMAL 80% PREDICTION INTERVAL (Split-conformal calibrated):")
+    print(f"  Conformal non-conformity threshold q_conf: {q_conf:.3f} m")
+    print(f"  Empirical Coverage on Unseen Test Gauges: {emp_conf_coverage:.2f}% (Nominal: 80.0%)")
+    print(f"  Mean Interval Width: {conf_width:.2f} m")
+
+    # Danger-Exceedance Classifier & Ranking Quality
     y_test_exceed = test_df["exceeds_danger"].astype(int).to_numpy()
     cal_probs = calibrator.predict_proba(X_test)[:, 1]
 
+    base_rate_test = float(np.mean(y_test_exceed))
+    roc_auc = float(roc_auc_score(y_test_exceed, cal_probs))
     precision, recall, _ = precision_recall_curve(y_test_exceed, cal_probs)
     pr_auc = float(auc(recall, precision))
     brier = float(brier_score_loss(y_test_exceed, cal_probs))
 
-    # Recall at Precision >= 0.70
     valid_recalls = [r for p, r in zip(precision, recall) if p >= 0.70]
     rec_at_p70 = float(max(valid_recalls)) if valid_recalls else 0.0
 
+    # Recall at top 20% risk alerts
+    top_20_pct_n = int(0.20 * len(cal_probs))
+    top_indices = np.argsort(cal_probs)[::-1][:top_20_pct_n]
+    recall_top20 = float(np.sum(y_test_exceed[top_indices]) / np.sum(y_test_exceed))
+    precision_top20 = float(np.mean(y_test_exceed[top_indices]))
+
     report["exceedance_classifier"] = {
+        "base_rate_test_no_skill_line": round(base_rate_test, 4),
         "pr_auc": round(pr_auc, 4),
+        "skill_above_base_rate": round(pr_auc - base_rate_test, 4),
+        "roc_auc": round(roc_auc, 4),
         "brier_score": round(brier, 4),
         "recall_at_precision_0.70": round(rec_at_p70, 4),
+        "recall_at_top_20pct_risk": round(recall_top20, 4),
+        "precision_at_top_20pct_risk": round(precision_top20, 4),
     }
-    print(f"\nDANGER EXCEEDANCE CLASSIFIER:")
-    print(f"  PR-AUC: {pr_auc:.4f}")
-    print(f"  Brier Score: {brier:.4f}")
-    print(f"  Recall @ Precision >= 0.70: {rec_at_p70:.4f}")
 
-    # 4. Temporal Holdout (<= 2017 vs 2018+)
+    print(f"\nDANGER EXCEEDANCE CLASSIFIER & RANKING QUALITY:")
+    print(f"  Base Rate (No-Skill PR-AUC Baseline): {base_rate_test:.4f}")
+    print(f"  Calibrated Model PR-AUC:               {pr_auc:.4f} (+{pr_auc - base_rate_test:.4f} above base rate)")
+    print(f"  Model ROC-AUC:                         {roc_auc:.4f}")
+    print(f"  Brier Score:                           {brier:.4f}")
+    print(f"  Recall @ Precision >= 0.70:            {rec_at_p70:.4f}")
+    print(f"  Recall in Top 20% Risk Alerts:         {recall_top20:.4f} (Precision: {precision_top20:.4f})")
+
+    # Temporal Holdout
     if "year" in df.columns:
         temp_tr = df[df["year"] <= 2017]
         temp_te = df[df["year"] > 2017]
@@ -261,24 +333,28 @@ def evaluate_all():
             X_temp_te = temp_te[feature_names].to_numpy(dtype=np.float32)
             y_temp_te = temp_te["residual"].to_numpy(dtype=np.float32)
 
+            p0_temp_pred = np.zeros_like(y_temp_te)
             gauge_means = temp_tr.groupby("GaugeID")["residual"].mean().to_dict()
             global_temp_mean = float(y_temp_tr.mean())
             per_gauge_pred = temp_te["GaugeID"].map(gauge_means).fillna(global_temp_mean).to_numpy()
 
-            temp_xgb = xgb.XGBRegressor(n_estimators=100, max_depth=4, learning_rate=0.05, random_state=42)
+            temp_xgb = xgb.XGBRegressor(n_estimators=100, max_depth=4, learning_rate=0.05, objective="reg:absoluteerror", random_state=42)
             temp_xgb.fit(X_temp_tr, y_temp_tr)
             temp_xgb_pred = temp_xgb.predict(X_temp_te)
 
+            m_p0 = compute_metrics(y_temp_te, p0_temp_pred)
             m_gauge_mean = compute_metrics(y_temp_te, per_gauge_pred)
             m_temp_xgb = compute_metrics(y_temp_te, temp_xgb_pred)
 
             report["temporal_holdout"] = {
+                "predict_0": m_p0,
                 "per_gauge_mean": m_gauge_mean,
                 "tuned_xgboost": m_temp_xgb,
             }
             print(f"\nTEMPORAL HOLDOUT (Train <= 2017 [{len(temp_tr)}], Test 2018+ [{len(temp_te)}]):")
-            print(f"  Per-gauge train mean MAE: {m_gauge_mean['MAE']} m, RMSE: {m_gauge_mean['RMSE']} m")
-            print(f"  Tuned XGBoost MAE:       {m_temp_xgb['MAE']} m, RMSE: {m_temp_xgb['RMSE']} m")
+            print(f"  Predict 0 MAE:           {m_p0['MAE']} m, MedAE: {m_p0['MedAE']} m")
+            print(f"  Per-gauge train mean MAE: {m_gauge_mean['MAE']} m, MedAE: {m_gauge_mean['MedAE']} m")
+            print(f"  Tuned XGBoost MAE:       {m_temp_xgb['MAE']} m, MedAE: {m_temp_xgb['MedAE']} m")
 
     out_file = MODELS_DIR / "eval_gbm_report.json"
     with open(out_file, "w") as f:

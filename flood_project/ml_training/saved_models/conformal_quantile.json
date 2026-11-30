@@ -1,0 +1,7 @@
+{
+  "q_conf_80": 1.8823,
+  "nominal_coverage_pct": 80.0,
+  "empirical_coverage_test_pct": 89.07,
+  "mean_interval_width_m": 3.765,
+  "method": "split_conformal_groupkfold"
+}

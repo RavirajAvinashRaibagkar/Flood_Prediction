@@ -68,6 +68,15 @@ ALLOWED_FEATURE_NAMES = [
     "drainage_density",
     "relief_ratio",
     "annual_precipitation_mm",
+    # Honest features carrying real signal for unseen gauges
+    "start_month",
+    "is_monsoon",
+    "rainfall_intensity",
+    "antecedent_rain_ratio",
+    "catchment_rain_norm_3d",
+    "catchment_rain_norm_10d",
+    "danger_warning_spread",
+    "danger_relief_ratio",
 ]
 
 
@@ -197,6 +206,17 @@ def build_tabular_dataset():
     merged["drainage_density"] = gid_str.map(drainage_dict)
     merged["relief_ratio"] = gid_str.map(slope_dict)
     merged["annual_precipitation_mm"] = gid_str.map(ann_p_dict)
+
+    # 11. Honest features carrying real signal for unseen gauges
+    merged["start_month"] = merged["Start Date"].dt.month.astype(float)
+    merged["is_monsoon"] = merged["Start Date"].dt.month.isin([6, 7, 8, 9]).astype(float)
+    merged["rainfall_intensity"] = merged["rainfall_max_daily"] / (merged["rainfall_sum_10d"] + 1e-4)
+    merged["antecedent_rain_ratio"] = (merged["rainfall_sum_10d"] - merged["rainfall_sum_3d"]) / (merged["rainfall_sum_10d"] + 1e-4)
+    area_safe = np.maximum(merged["catchment_area_km2"].fillna(1000.0), 1.0)
+    merged["catchment_rain_norm_3d"] = merged["rainfall_sum_3d"] / np.log1p(area_safe)
+    merged["catchment_rain_norm_10d"] = merged["rainfall_sum_10d"] / (np.sqrt(area_safe) + 1.0)
+    merged["danger_warning_spread"] = merged["danger_level_m"] - merged["warning_level_m"]
+    merged["danger_relief_ratio"] = merged["danger_level_m"] / (merged["catchment_relief_m"].fillna(100.0) + 1.0)
 
     return merged
 

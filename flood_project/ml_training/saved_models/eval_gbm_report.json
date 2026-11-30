@@ -1,11 +1,12 @@
 {
   "residual_models": {
-    "Baseline (Predict 0)": {
+    "Predict 0 (Primary Baseline)": {
       "train": {
         "MAE": 4.623,
         "RMSE": 64.037,
         "MedAE": 0.96,
         "P90AE": 2.772,
+        "ExceedMAE": 10.662,
         "NSE": -0.002,
         "KGE": -Infinity
       },
@@ -14,6 +15,7 @@
         "RMSE": 34.713,
         "MedAE": 1.35,
         "P90AE": 11.46,
+        "ExceedMAE": 28.225,
         "NSE": -0.098,
         "KGE": -Infinity
       },
@@ -22,6 +24,7 @@
         "RMSE": 29.195,
         "MedAE": 0.75,
         "P90AE": 1.98,
+        "ExceedMAE": 7.014,
         "NSE": -0.004,
         "KGE": -Infinity
       },
@@ -36,6 +39,7 @@
         "RMSE": 63.964,
         "MedAE": 3.621,
         "P90AE": 5.581,
+        "ExceedMAE": 11.023,
         "NSE": 0.0,
         "KGE": -Infinity
       },
@@ -44,6 +48,7 @@
         "RMSE": 33.925,
         "MedAE": 3.821,
         "P90AE": 8.399,
+        "ExceedMAE": 27.468,
         "NSE": -0.049,
         "KGE": -Infinity
       },
@@ -52,6 +57,7 @@
         "RMSE": 29.175,
         "MedAE": 3.311,
         "P90AE": 4.711,
+        "ExceedMAE": 7.406,
         "NSE": -0.002,
         "KGE": -Infinity
       },
@@ -62,121 +68,164 @@
     },
     "Ridge Baseline": {
       "train": {
-        "MAE": 14.085,
-        "RMSE": 60.446,
-        "MedAE": 8.63,
-        "P90AE": 24.144,
-        "NSE": 0.107,
-        "KGE": 0.032
+        "MAE": 14.243,
+        "RMSE": 59.756,
+        "MedAE": 8.164,
+        "P90AE": 25.867,
+        "ExceedMAE": 19.156,
+        "NSE": 0.127,
+        "KGE": 0.067
       },
       "val": {
-        "MAE": 22.243,
-        "RMSE": 35.594,
-        "MedAE": 11.299,
-        "P90AE": 47.663,
-        "NSE": -0.154,
-        "KGE": -0.076
+        "MAE": 21.621,
+        "RMSE": 34.759,
+        "MedAE": 10.408,
+        "P90AE": 64.773,
+        "ExceedMAE": 34.43,
+        "NSE": -0.101,
+        "KGE": 0.113
       },
       "test": {
-        "MAE": 30.026,
-        "RMSE": 41.802,
-        "MedAE": 28.564,
-        "P90AE": 40.59,
-        "NSE": -1.057,
-        "KGE": -5.614
+        "MAE": 27.818,
+        "RMSE": 40.114,
+        "MedAE": 26.308,
+        "P90AE": 43.48,
+        "ExceedMAE": 29.183,
+        "NSE": -0.894,
+        "KGE": -6.143
       },
       "test_mae_95_ci": [
-        23.547,
-        35.092
+        21.297,
+        35.793
       ]
     },
-    "Tuned XGBoost": {
+    "Tuned XGBoost (L1 / AbsErr)": {
       "train": {
-        "MAE": 4.826,
-        "RMSE": 53.892,
-        "MedAE": 1.675,
-        "P90AE": 4.031,
-        "NSE": 0.29,
-        "KGE": 0.133
+        "MAE": 4.152,
+        "RMSE": 63.958,
+        "MedAE": 0.736,
+        "P90AE": 1.724,
+        "ExceedMAE": 10.191,
+        "NSE": 0.0,
+        "KGE": -0.687
       },
       "val": {
-        "MAE": 5.345,
-        "RMSE": 11.442,
-        "MedAE": 2.129,
-        "P90AE": 11.924,
-        "NSE": 0.881,
-        "KGE": 0.652
+        "MAE": 10.711,
+        "RMSE": 31.909,
+        "MedAE": 0.888,
+        "P90AE": 10.915,
+        "ExceedMAE": 25.776,
+        "NSE": 0.072,
+        "KGE": -0.304
       },
       "test": {
-        "MAE": 4.725,
-        "RMSE": 29.272,
-        "MedAE": 1.67,
-        "P90AE": 9.356,
-        "NSE": -0.009,
-        "KGE": -0.389
+        "MAE": 2.684,
+        "RMSE": 29.152,
+        "MedAE": 0.688,
+        "P90AE": 1.968,
+        "ExceedMAE": 6.944,
+        "NSE": -0.001,
+        "KGE": -0.678
       },
       "test_mae_95_ci": [
-        2.227,
-        9.376
+        0.994,
+        7.237
       ]
     },
     "LightGBM Median (Q50)": {
       "train": {
-        "MAE": 4.104,
-        "RMSE": 63.968,
-        "MedAE": 0.555,
-        "P90AE": 2.156,
-        "NSE": -0.0,
-        "KGE": -0.743
+        "MAE": 4.14,
+        "RMSE": 64.001,
+        "MedAE": 0.549,
+        "P90AE": 2.16,
+        "ExceedMAE": 10.542,
+        "NSE": -0.001,
+        "KGE": -0.769
       },
       "val": {
-        "MAE": 9.14,
-        "RMSE": 26.831,
-        "MedAE": 0.773,
-        "P90AE": 11.496,
-        "NSE": 0.344,
-        "KGE": -0.115
+        "MAE": 9.272,
+        "RMSE": 27.208,
+        "MedAE": 0.681,
+        "P90AE": 11.847,
+        "ExceedMAE": 22.5,
+        "NSE": 0.326,
+        "KGE": -0.133
       },
       "test": {
-        "MAE": 2.708,
-        "RMSE": 29.203,
-        "MedAE": 0.399,
-        "P90AE": 2.586,
-        "NSE": -0.004,
-        "KGE": -0.835
+        "MAE": 2.615,
+        "RMSE": 29.182,
+        "MedAE": 0.391,
+        "P90AE": 2.508,
+        "ExceedMAE": 6.933,
+        "NSE": -0.003,
+        "KGE": -0.718
       },
       "test_mae_95_ci": [
-        0.923,
-        7.372
+        0.837,
+        7.217
       ]
     }
   },
-  "quantile_coverage": {
+  "conformal_coverage": {
+    "q_conf_80": 1.882,
     "nominal_coverage_pct": 80.0,
-    "empirical_coverage_pct": 92.35,
-    "mean_interval_width_m": 9.771
+    "empirical_coverage_pct": 89.07,
+    "mean_interval_width_m": 3.765
   },
   "exceedance_classifier": {
-    "pr_auc": 0.6634,
-    "brier_score": 0.1786,
-    "recall_at_precision_0.70": 0.5341
+    "base_rate_test_no_skill_line": 0.3206,
+    "pr_auc": 0.6336,
+    "skill_above_base_rate": 0.313,
+    "roc_auc": 0.7549,
+    "brier_score": 0.183,
+    "recall_at_precision_0.70": 0.3977,
+    "recall_at_top_20pct_risk": 0.4318,
+    "precision_at_top_20pct_risk": 0.6972
   },
   "temporal_holdout": {
+    "predict_0": {
+      "MAE": 22.695,
+      "RMSE": 176.136,
+      "MedAE": 1.11,
+      "P90AE": 13.754,
+      "ExceedMAE": 39.464,
+      "NSE": -0.016,
+      "KGE": -Infinity
+    },
     "per_gauge_mean": {
       "MAE": 21.483,
       "RMSE": 175.237,
       "MedAE": 1.638,
       "P90AE": 12.159,
+      "ExceedMAE": 35.237,
       "NSE": -0.005,
       "KGE": -0.513
     },
     "tuned_xgboost": {
-      "MAE": 25.652,
-      "RMSE": 174.918,
-      "MedAE": 1.648,
-      "P90AE": 21.625,
-      "NSE": -0.002,
-      "KGE": -0.349
+      "MAE": 21.987,
+      "RMSE": 175.114,
+      "MedAE": 1.443,
+      "P90AE": 15.276,
+      "ExceedMAE": 37.341,
+      "NSE": -0.004,
+      "KGE": -0.55
     }
+  },
+  "paired_bootstrap_difference_vs_predict0": {
+    "xgboost": {
+      "mean_diff_mae_m": -0.068,
+      "ci_95": [
+        -0.257,
+        0.171
+      ]
+    },
+    "lightgbm": {
+      "mean_diff_mae_m": -0.129,
+      "ci_95": [
+        -0.359,
+        0.184
+      ]
+    },
+    "statistically_significant_skill": false
   }
 }

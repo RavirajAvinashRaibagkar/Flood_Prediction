@@ -49,7 +49,15 @@ feature_spec:
     - drainage_density
     - relief_ratio
     - annual_precipitation_mm
-  n_total:            28
+    - start_month
+    - is_monsoon
+    - rainfall_intensity
+    - antecedent_rain_ratio
+    - catchment_rain_norm_3d
+    - catchment_rain_norm_10d
+    - danger_warning_spread
+    - danger_relief_ratio
+  n_total:            36
   target:             residual_m
   target_note: >
     Residual = peak_level - danger_level_m (excess above gauge danger threshold).

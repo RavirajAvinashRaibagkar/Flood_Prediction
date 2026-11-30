@@ -26,5 +26,13 @@
   "catchment_relief_m": 1014.0,
   "drainage_density": 0.000158526,
   "relief_ratio": 0.005263508,
-  "annual_precipitation_mm": 1267.92929
+  "annual_precipitation_mm": 1267.92929,
+  "start_month": 8.0,
+  "is_monsoon": 1.0,
+  "rainfall_intensity": 0.26079129943627793,
+  "antecedent_rain_ratio": 0.7898972976105039,
+  "catchment_rain_norm_3d": 3.209005674703934,
+  "catchment_rain_norm_10d": 1.5400181242849849,
+  "danger_warning_spread": 1.0799999999999983,
+  "danger_relief_ratio": 0.18808327351040918
 }

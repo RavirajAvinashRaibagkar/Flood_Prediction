@@ -31,7 +31,7 @@ class TestBackendAPI:
         assert data["model_version"] == "v4"
         assert "feature_spec_hash" in data
         assert len(data["feature_spec_hash"]) > 0
-        assert data["feature_count"] == 28
+        assert data["feature_count"] == 36
         assert "training_date" in data
         assert "antecedent_precipitation_index" in data["features"]
 
