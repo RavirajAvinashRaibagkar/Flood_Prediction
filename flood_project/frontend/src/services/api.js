@@ -12,19 +12,6 @@ export const predictImage = (formData) =>
         headers: { 'Content-Type': 'multipart/form-data' }
     })
 
-export const predictSegmentation = (formData) =>
-    api.post('/predict/segmentation', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-    })
-
-export const getSampleS1Chips = () =>
-    api.get('/predict/sample-s1')
-
-export const predictSegmentSample = (chipFilename) =>
-    api.post('/predict/segment-sample', null, {
-        params: { chip_filename: chipFilename }
-    })
-
 export const predictTimeseries = (formData) =>
     api.post('/predict/timeseries', formData, {
         headers: { 'Content-Type': 'multipart/form-data' }

@@ -109,40 +109,5 @@ Small and large rivers are both predicted with sub-2.0 meter accuracy. Medium ri
 
 ## 8. Sentinel-1 SAR Flood Water Segmentation Model (U-Net ResNet-34)
 
-| Field | Value |
-|---|---|
-| **Model ID** | `unet_resnet34_seed42` |
-| **Task** | Pixel-wise surface water / flood delineation from SAR imagery |
-| **Inputs** | 3-band Sentinel-1 tensor: Band 0 (VV dB), Band 1 (VH dB), Band 2 (VV - VH dB ratio) |
-| **Normalization** | Train-only stats: VV (-10.38 dB, σ=4.79), VH (-17.18 dB, σ=5.14), ratio (6.47 dB, σ=3.46) |
-| **Architecture** | U-Net with ResNet-34 backbone (pretrained ImageNet encoder weights) |
-| **Parameters** | 24,438,209 |
-| **Training Dataset** | Sen1Floods11 Hand-Labeled: 252 train chips (512×512 GeoTIFFs, CC BY 4.0) |
-| **Loss** | BCE Loss (pos_weight calibrated to train flood prevalence) + Dice Loss (ignore_index=-1) |
-| **Optimizer** | AdamW with Cosine Annealing, Exponential Moving Average (EMA decay=0.9999) |
-| **Decision Threshold** | Calibrated exclusively on validation split: **τ = 0.5517** (frozen for test/Bolivia) |
-| **Checkpoint** | `flood_project/ml_training/saved_models/unet_resnet34_seed42_best.pt` |
-
-### Benchmark Metrics (Calibrated τ = 0.5517)
-
-| Split | Evaluated Chips | Pixel-Pooled Headline IoU | Macro Per-Chip Bootstrap 95% CI | Precision | Recall | F1 |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|
-| **Validation** | 86 (of 89) | **0.2473** | 0.1384 [0.1052, 0.1752] | 0.3818 | 0.4124 | 0.3965 |
-| **Test** | 89 (of 90) | **0.2802** | 0.1516 [0.1136, 0.1921] | 0.4452 | 0.4305 | 0.4377 |
-| **Bolivia Holdout** | 15 (of 15) | **0.2267** | 0.1564 [0.0966, 0.2200] | 0.4478 | 0.3146 | 0.3696 |
-
-### Training Epoch & Metric Clarifications
-
-1. **Epoch Count & Early Stopping**:
-   - The model was trained for a total of **8 epochs** (epochs 0 through 7).
-   - Early stopping (patience = 5) monitored validation IoU and saved the best checkpoint at **Epoch 2** (validation IoU = 0.2267 with EMA weights).
-   - Because no further improvement occurred for 5 consecutive epochs, training terminated cleanly at Epoch 7.
-2. **Pixel-Pooled Headline IoU vs. Per-Chip Bootstrap Confidence Intervals**:
-   - **Headline IoU** is micro-averaged across all valid pixels in the split ($\sum \text{TP} / \sum(\text{TP} + \text{FP} + \text{FN})$), giving equal weight to every valid ground-truth pixel.
-   - **Bootstrap 95% CI** resamples 1,000 sets of chips with replacement and computes the unweighted macro average of per-chip IoU. Chips with minor flooded surface area are vulnerable to edge boundary noise, resulting in lower per-chip scores that yield a lower macro average (0.1516 test vs 0.2802 pooled).
-3. **Validation & Test Chip Count Discrepancy**:
-   - The official split manifests contain 89 validation chips and 90 test chips.
-   - In Sen1Floods11, 3 validation chips and 1 test chip have 100% nodata labels (`labels == -1` across the entire 512×512 image).
-   - Evaluating IoU on 0 ground-truth valid pixels leads to undefined 0/0 division; `seg_metrics.py` explicitly skips 100% nodata chips.
-   - Hence, evaluated chips are exactly **86 validation chips** (89 - 3) and **89 test chips** (90 - 1).
+Segmentation model archived pending retrain.
 

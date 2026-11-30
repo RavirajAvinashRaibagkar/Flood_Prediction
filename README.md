@@ -12,9 +12,9 @@ FloodSentinel AI is an end-to-end flood forecasting, satellite monitoring, and e
    - **Target**: Gauge-relative residual $y_{\text{residual}} = \text{Peak Flood Level} - \text{Danger Level}$ (unseen test gauge predictions inverted via CWC Danger Level threshold).
    - **Performance**: Test MAE on unseen gauges = **2.95 ± 0.45 m** (Seed 99 best: **2.48 m**), beating best baseline (Ridge 7.45 m) by **60.4%**.
 
-2. **Satellite Flood Segmentation & Classification (CNN)**:
-   - Automated detection pipeline adapted for Sentinel-1 SAR (VV/VH polarization) and Sentinel-2 optical bands.
-   - Real data pipeline wired for Sen1Floods11 (Zenodo / gs://sen1floods11) with non-leaky Leave-Event-Out spatial splits.
+2. **Satellite Flood Classification (CNN)**:
+   - Automated detection pipeline adapted for satellite imagery (MobileNetV2 transfer learning).
+   - Real data pipeline wired for Sen1Floods11 with non-leaky Leave-Event-Out spatial splits. (Note: U-Net pixel segmentation archived pending retrain).
 
 3. **FastAPI Backend (`flood_project/backend`)**:
    - Asynchronous endpoints for river basin risk scoring, time-series forecasting, satellite image analysis, and health reporting.

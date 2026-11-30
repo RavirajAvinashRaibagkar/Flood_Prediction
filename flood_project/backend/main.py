@@ -166,10 +166,9 @@ async def health_check():
         model_status = {
             "lstm_loaded": prediction_service.lstm_model is not None,
             "cnn_loaded": prediction_service.cnn_classifier is not None,
-            "unet_loaded": prediction_service.unet_adapter is not None and prediction_service.unet_adapter.is_ready(),
         }
     except Exception:
-        model_status = {"lstm_loaded": False, "cnn_loaded": False, "unet_loaded": False}
+        model_status = {"lstm_loaded": False, "cnn_loaded": False}
 
     return {
         "status": "healthy" if (model_status["lstm_loaded"] and model_status["cnn_loaded"]) else "degraded",
@@ -182,7 +181,6 @@ async def health_check():
         "models": {
             "lstm": "FloodLSTM-v3 (BiLSTM + AttentionPooling)",
             "cnn": "FloodCNN-MobileNetV2-Transfer",
-            "unet": "FloodUNet-ResNet34 (Sen1Floods11 Pixel Segmentation)",
             **model_status,
         },
     }

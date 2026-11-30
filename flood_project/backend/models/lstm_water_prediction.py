@@ -1,11 +1,5 @@
 """
 lstm_water_prediction.py  --  FloodSentinel AI Backend Model Wrapper
-======================================================================
-BUG 2 FIX: Uses AttentionPooling registered layer; no Lambda; no enable_unsafe_deserialization.
-BUG 3 FIX: Feature spec updated to v3 (11 features: 6 dynamic + 5 static).
-            Loads from processed_v3 scalers.
-BUG 8 FIX: Shared feature spec matches config.yaml and training pipeline.
-            Loads gauge_train_means.json for residual inversion at inference.
 
 FEATURE SPEC (must match data_pipeline_v3.py ALL_FEATURE_NAMES):
   Dynamic (repeated per timestep):
@@ -36,7 +30,7 @@ DYNAMIC_FEATURE_NAMES = [
     "rainfall_cumulative_mm",
     "rainfall_delta_mm",
     "peak_discharge_cumec",
-    "antecedent_precipitation_index",   # BUG4 FIX: replaces leaky excess_above_danger_m
+    "antecedent_precipitation_index",
     "event_duration_days",
     "dfsi_severity_index",
 ]

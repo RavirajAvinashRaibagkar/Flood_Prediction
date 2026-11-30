@@ -104,53 +104,6 @@ class TestBackendAPI:
         assert len(data["predictions"]) > 0
         assert "predicted_level" in data["predictions"][0]
 
-    def test_sample_s1_endpoint(self):
-        """GET /api/predict/sample-s1 lists available preloaded Sentinel-1 chips."""
-        resp = client.get("/api/predict/sample-s1")
-        assert resp.status_code == 200
-        data = resp.json()
-        assert "samples" in data
-        assert isinstance(data["samples"], list)
-        if len(data["samples"]) > 0:
-            assert "chip_id" in data["samples"][0]
-            assert "filename" in data["samples"][0]
-
-    def test_segmentation_endpoint_synthetic(self):
-        """POST /api/predict/segmentation with image stream."""
-        img = Image.new("RGB", (256, 256), color=(40, 90, 160))
-        buf = io.BytesIO()
-        img.save(buf, format="PNG")
-        buf.seek(0)
-
-        resp = client.post(
-            "/api/predict/segmentation",
-            files={"file": ("test_chip.png", buf, "image/png")},
-        )
-        assert resp.status_code == 200, f"Failed segmentation: {resp.text}"
-        data = resp.json()
-        assert data["status"] == "success"
-        assert "U-Net" in data["model"]
-        assert "flood_pixel_count" in data
-        assert "flood_area_fraction" in data
-        assert "mask_overlay_b64" in data
-        assert data["mask_overlay_b64"].startswith("data:image/png;base64,")
-
-    def test_segment_sample_chip_endpoint(self):
-        """POST /api/predict/segment-sample runs real S1 GeoTIFF through U-Net."""
-        samples_resp = client.get("/api/predict/sample-s1")
-        assert samples_resp.status_code == 200
-        samples = samples_resp.json().get("samples", [])
-        if len(samples) > 0:
-            chip_file = samples[0]["filename"]
-            resp = client.post(f"/api/predict/segment-sample?chip_filename={chip_file}")
-            assert resp.status_code == 200, f"Failed segment sample: {resp.text}"
-            data = resp.json()
-            assert data["dimensions"]["width"] == 512
-            assert data["dimensions"]["height"] == 512
-            assert "flood_pixel_count" in data
-            assert "mask_overlay_b64" in data
-            assert data["mask_overlay_b64"].startswith("data:image/png;base64,")
-
     def test_sensor_history_endpoint_returns_501(self):
         """GET /api/sensors/{id} must return 501 No sensor history source configured."""
         resp = client.get("/api/sensors/1")

@@ -16,13 +16,6 @@ try:
 except Exception:
     HAS_MODELS = False
 
-try:
-    from models.unet_flood_segmentation import get_unet_adapter
-    HAS_UNET = True
-except Exception as exc:
-    logger.warning("UNet segmentation model import failed: %s", exc)
-    HAS_UNET = False
-
 from services.weather_service import fetch_open_meteo
 from services.hydro_service import fetch_river_levels
 from services.elevation_service import get_elevation
@@ -32,7 +25,6 @@ class PredictionService:
     def __init__(self):
         self.cnn_classifier = None
         self.lstm_model = None
-        self.unet_adapter = None
 
         if HAS_MODELS:
             try:
@@ -43,12 +35,6 @@ class PredictionService:
                 self.lstm_model = load_lstm_model()
             except Exception as exc:
                 logger.exception("Unable to load trained LSTM model: %s", exc)
-
-        if HAS_UNET:
-            try:
-                self.unet_adapter = get_unet_adapter()
-            except Exception as exc:
-                logger.exception("Unable to load U-Net adapter: %s", exc)
 
     async def compute_risk_score(self, lat: float, lng: float) -> dict:
         """
@@ -223,54 +209,6 @@ class PredictionService:
         except Exception as e:
             logger.error(f"Time-series prediction failed: {e}")
             raise ValueError(f"Invalid CSV time-series data: {e}")
-
-    def predict_segmentation(self, contents: bytes, filename: str = "chip.tif") -> dict:
-        """Run PyTorch U-Net flood segmentation on uploaded Sentinel-1 SAR GeoTIFF bytes."""
-        if self.unet_adapter is None or not self.unet_adapter.is_ready():
-            raise RuntimeError("U-Net segmentation model is not available or checkpoint is missing.")
-        try:
-            return self.unet_adapter.segment_image_stream(contents, filename=filename)
-        except Exception as e:
-            logger.error(f"U-Net segmentation failed: {e}")
-            raise ValueError(f"Failed to process image for U-Net segmentation: {e}")
-
-    def list_sample_s1_chips(self) -> list:
-        """List curated sample Sen1Floods11 chips for instant frontend evaluation."""
-        from pathlib import Path
-        s1_dir = Path(__file__).resolve().parent / ".." / ".." / "ml_training" / "data" / "raw" / "sen1floods11" / "HandLabeled" / "S1Hand"
-        if not s1_dir.exists():
-            return []
-
-        # Find interesting chips with flood events
-        samples = []
-        for p in sorted(s1_dir.glob("*.tif"))[:12]:
-            event_name = p.stem.split("_")[0]
-            chip_id = p.stem.replace("_S1Hand", "")
-            samples.append({
-                "chip_id": chip_id,
-                "filename": p.name,
-                "event": event_name,
-                "size_bytes": p.stat().st_size,
-            })
-        return samples
-
-    def predict_sample_s1_chip(self, chip_filename: str) -> dict:
-        """Run segmentation directly on a local sample Sen1Floods11 chip."""
-        from pathlib import Path
-        s1_dir = Path(__file__).resolve().parent / ".." / ".." / "ml_training" / "data" / "raw" / "sen1floods11" / "HandLabeled" / "S1Hand"
-        chip_path = s1_dir / chip_filename
-        if not chip_path.exists():
-            # Try appending _S1Hand.tif
-            chip_path = s1_dir / f"{chip_filename}_S1Hand.tif"
-            if not chip_path.exists():
-                raise FileNotFoundError(f"Sample chip '{chip_filename}' not found.")
-
-        with open(chip_path, "rb") as f:
-            bytes_data = f.read()
-
-        result = self.predict_segmentation(bytes_data, filename=chip_path.name)
-        result["chip_id"] = chip_filename.replace("_S1Hand.tif", "").replace(".tif", "")
-        return result
 
 
 # Load each checkpoint once and share the models between API routes and health reporting.
