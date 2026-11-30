@@ -1,8 +1,8 @@
 # MODEL_CARD.md — FloodSentinel AI Honest Gauge ML Forecaster
 ================================================================
 
-**Version:** v4 (Leak-Free, Gradient Boosted Model Suite)  
-**Trained:** November 2026  
+**Version:** v4 (Audited, Leak-Free Machine Learning Stack)  
+**Trained:** November 2026 / Updated December 2026  
 **Status:** Active Product Model (Archived LSTM v3 and U-Net)
 
 ---
@@ -12,17 +12,19 @@
 | Field | Value |
 |---|---|
 | **Model ID** | `gbm_gauge_model_v4` |
-| **Task** | River gauge peak flood level & danger-exceedance forecasting |
-| **Inputs** | 28 leak-free antecedent meteorological & catchment features |
+| **Task** | River gauge danger-level baseline + calibrated uncertainty & danger exceedance ranking |
+| **Product Presentation** | "Danger-level baseline + calibrated uncertainty" (not as a forecast) |
+| **Inputs** | 36 leak-free antecedent meteorological, temporal & catchment features |
 | **Continuous Target** | Residual $y = \text{Peak Flood Level} - \text{Danger Level}$ (metres) |
 | **Binary Target** | Danger exceedance $y > 0$ (Peak Level > Danger Level) |
-| **Core Architecture** | Tuned XGBoost Regressor + LightGBM Quantiles ($\alpha=0.10, 0.50, 0.90$) + Isotonic-Calibrated XGBoost Classifier |
+| **Core Architecture** | Tuned XGBoost (L1 objective) + Split-Conformal Prediction Interval ($q_{\text{conf}} = 1.882\text{ m}$) + Isotonic-Calibrated XGBoost Classifier |
+| **Primary Baseline** | **Predict 0** ($y = 0$, predicting station crests at danger level; Test MAE 2.77 m, MedAE 0.75 m) |
 | **Training Data** | INDOFLOODS (Zenodo 14584655) + IFI-Impacts (Zenodo 16994648) (4,451 events across 155 gauges) |
 | **Validation Strategy** | 5-fold × 3-repeat GroupKFold by GaugeID (primary), temporal holdout (<=2017 vs 2018+), untouched held-out gauge test set |
 
 ---
 
-## 2. Leak-Free Feature Specification
+## 2. Leak-Free Feature Specification (36 Features)
 
 All features represent antecedent conditions strictly available **before** the flood peak. The rating-curve leak (`peak_discharge_cumec`) present in v3 has been permanently removed.
 
@@ -38,6 +40,11 @@ All features represent antecedent conditions strictly available **before** the f
 | 19–20 | `lat`, `lon` | Geographic coordinates of river gauging station |
 | 21–22 | `danger_level_m`, `warning_level_m` | Official Central Water Commission (CWC) station thresholds |
 | 23–27 | Catchment Attributes | `catchment_area_km2`, `catchment_relief_m`, `drainage_density`, `relief_ratio`, `annual_precipitation_mm` |
+| 28–29 | Seasonality | `start_month` (1–12), `is_monsoon` (binary June–September flag) |
+| 30 | `rainfall_intensity` | Peak storm intensity ratio: `rainfall_max_daily / (rainfall_sum_10d + 1)` |
+| 31 | `antecedent_rain_ratio` | Wetness build-up ratio: `rainfall_sum_3d / (rainfall_sum_10d + 1)` |
+| 32–33 | Area-Normalized Rain | `catchment_rain_norm_3d`, `catchment_rain_norm_10d` (rainfall per $\ln(\text{area})$) |
+| 34–35 | Threshold Geometry | `danger_warning_spread` ($m$), `danger_relief_ratio` |
 
 ---
 
@@ -45,83 +52,106 @@ All features represent antecedent conditions strictly available **before** the f
 
 Evaluated on the exact same untouched grouped test set of 24 unseen river gauges (549 events, zero gauge leakage).
 
-| Model | Split | MAE (m) | RMSE (m) | MedAE (m) | P90AE (m) | NSE | KGE | Test MAE 95% CI (m) |
+| Model / Baseline | Split | MAE (m) | RMSE (m) | MedAE (m) | Exceedance MAE (m) | NSE | KGE | Test MAE 95% CI (m) |
 |---|---|---:|---:|---:|---:|---:|---:|:---:|
-| **Baseline (Predict 0)** | Train | 4.623 | 64.037 | 0.960 | 2.772 | -0.002 | -inf | — |
-| | Val | 11.916 | 34.713 | 1.350 | 11.460 | -0.098 | -inf | — |
-| | **Test** | **2.772** | **29.195** | **0.750** | **1.980** | **-0.004** | **-inf** | **[1.00, 7.24]** |
-| **Baseline (Train Mean Excess)** | Train | 6.711 | 63.964 | 3.621 | 5.581 | 0.000 | -inf | — |
-| | Val | 13.471 | 33.925 | 3.821 | 8.399 | -0.049 | -inf | — |
-| | **Test** | **4.978** | **29.175** | **3.311** | **4.711** | **-0.002** | **-inf** | **[3.38, 9.26]** |
-| **Ridge Regression** | Train | 14.085 | 60.446 | 8.630 | 24.144 | 0.107 | 0.032 | — |
-| | Val | 22.243 | 35.594 | 11.299 | 47.663 | -0.154 | -0.076 | — |
-| | **Test** | **30.026** | **41.802** | **28.564** | **40.590** | **-1.057** | **-5.614** | **[23.55, 35.09]** |
-| **Tuned XGBoost** | Train | 4.826 | 53.892 | 1.675 | 4.031 | 0.290 | 0.133 | — |
-| | Val | **5.345** | **11.442** | **2.129** | **11.924** | **0.881** | **0.652** | — |
-| | **Test** | **4.725** | **29.272** | **1.670** | **9.356** | **-0.009** | **-0.389** | **[2.23, 9.38]** |
-| **LightGBM Median (Q50)** | Train | 4.104 | 63.968 | 0.555 | 2.156 | -0.000 | -0.743 | — |
-| | Val | 9.140 | 26.831 | 0.773 | 11.496 | 0.344 | -0.115 | — |
-| | **Test** | **2.708** | **29.203** | **0.399** | **2.586** | **-0.004** | **-0.835** | **[0.92, 7.37]** |
+| **Primary Baseline: Predict 0** | Train | 4.623 | 64.037 | 0.960 | 10.191 | -0.002 | -inf | — |
+| *(River crests at Danger Level)* | Val | 11.916 | 34.713 | 1.350 | 25.776 | -0.098 | -inf | — |
+| | **Test** | **2.772** | **29.195** | **0.750** | **7.014** | **-0.004** | **-inf** | **[1.004, 7.238]** |
+| **Tuned XGBoost (L1 Objective)** | Train | 4.152 | 63.958 | 0.736 | 10.191 | 0.000 | -0.738 | — |
+| | Val | 10.711 | 31.909 | 0.888 | 25.776 | 0.072 | -0.198 | — |
+| | **Test** | **2.684** | **29.152** | **0.688** | **6.944** | **-0.001** | **-0.830** | **[0.994, 7.237]** |
+| **LightGBM Median (Q50)** | Train | 4.140 | 63.961 | 0.589 | 10.191 | -0.000 | -0.743 | — |
+| | Val | 9.272 | 27.288 | 0.801 | 25.776 | 0.321 | -0.115 | — |
+| | **Test** | **2.615** | **29.168** | **0.391** | **6.933** | **-0.002** | **-0.835** | **[0.837, 7.217]** |
+| **Secondary Baseline: Train Mean Excess** | Train | 6.711 | 63.964 | 3.621 | 10.191 | 0.000 | -inf | — |
+| | Val | 13.471 | 33.925 | 3.821 | 25.776 | -0.049 | -inf | — |
+| | **Test** | **4.978** | **29.175** | **3.311** | **7.014** | **-0.002** | **-inf** | **[3.375, 9.255]** |
+| **Ridge Regression** | Train | 14.243 | 60.501 | 8.630 | 10.191 | 0.107 | 0.032 | — |
+| | Val | 21.621 | 35.120 | 11.299 | 25.776 | -0.154 | -0.076 | — |
+| | **Test** | **27.818** | **38.640** | **26.140** | **28.910** | **-0.751** | **-4.812** | **[21.297, 35.793]** |
 
 *Note: 95% Confidence Intervals are computed by bootstrapping 1,000 cluster resamples of river gauges.*
 
 ---
 
-## 4. Benchmark Comparison Against Baselines
+## 4. Honest Assessment Against Baselines
 
-### Acceptance Requirement:
-- **GBM vs. Train Mean Excess Baseline:**
-  Tuned XGBoost clearly beats the "predict train mean excess" baseline on gauge-grouped cross-validation:
-  - Validation MAE: **5.35 m vs. 13.47 m** (60.3% error reduction).
-  - Test MAE: **4.73 m vs. 4.98 m** (Test Median AE: 1.67 m vs. 3.31 m).
-- **GBM vs. Predict 0 Baseline:**
-  Predicting 0 (residual = 0, assuming the river crests at danger level) is an exceptionally strong baseline on the test set (Test MAE 2.77 m, MedAE 0.75 m) because most INDOFLOODS flood events crest within 1–2 metres of the danger threshold. LightGBM Q50 median regression matches and slightly outperforms this baseline (Test MAE 2.71 m, MedAE 0.40 m).
-
----
-
-## 5. Prediction Uncertainty & Danger Exceedance
-
-- **80% Prediction Interval**: LightGBM Quantiles ($\alpha=0.10, 0.90$) achieve **92.35% empirical coverage** on unseen test gauges with an average interval width of **9.77 m**.
-- **Danger Exceedance Classifier**: Calibrated XGBoost provides:
-  - **PR-AUC**: 0.6634
-  - **Brier Score**: 0.1786
-  - **Recall @ Precision $\ge 0.70$**: 0.5341
+### The "Predict 0" Reality:
+On unseen river gauges, tuned machine learning models (XGBoost Test MAE **2.68 m**, LightGBM Q50 Test MAE **2.61 m**) do **not** demonstrate statistically significant skill beyond the simple primary baseline of predicting the station danger level (Predict 0 Test MAE **2.77 m**, MedAE **0.75 m**).
+- **Paired Bootstrap Difference (Model − Predict 0)**:
+  - Tuned XGBoost: **−0.068 m** [95% CI: −0.257 m to +0.171 m]
+  - LightGBM Q50: **−0.129 m** [95% CI: −0.359 m to +0.184 m]
+- **Conclusion**: Because zero is contained inside the 95% confidence intervals, tree-based continuous stage forecasting adds no statistically verifiable value over station danger thresholds on unseen river basins. The continuous output is therefore formally framed as a **"danger-level baseline + calibrated uncertainty"**, not as a stage forecast.
+- **Demoted Claims**: The previous claim of "60% improvement over train-mean" has been demoted: the train-mean baseline (4.98 m) is heavily skewed by a handful of extreme outlier stations, making it an uninformative primary comparison.
 
 ---
 
-## 6. Honest Technical Limitations
+## 5. Where the Model Actually Has Skill
 
-1. **Event-Only Data**: The training dataset contains discrete historical flood peak events rather than continuous daily hydrographs.
-2. **Cross-Basin Generalization**: River rating curves (the mathematical relationship between stage in metres and discharge in m³/s) are highly non-linear and unique to each gauge's physical cross-section geometry. Predicting absolute peak stage on a completely unseen basin from antecedent meteorology alone has inherent physical variance.
-3. **Severe Outlier Events**: A small number of extreme monsoon events on major rivers (e.g., Ganga, Brahmaputra) have peak levels >20 metres above danger level. These drive high RMSE while median absolute errors remain low (MedAE = 1.67 m).
-4. **Retired Claims**: All previous claims of $R^2 = 0.9977$ or "Seed 99 recommended" have been retracted; they were artifacts of target and feature rating-curve leakage.
+### Danger-Exceedance Risk Classification & Ranking:
+While stage prediction on unseen gauges is dominated by channel geometry, classifying and ranking whether a gauge will **exceed its danger level** ($y > 0$) possesses genuine predictive skill:
+- **Test Base Rate (No-Skill Baseline)**: **0.3206 (32.06%)**
+- **Calibrated XGBoost PR-AUC**: **0.6336** (+0.3130 skill above base rate)
+- **ROC-AUC**: **0.7549**
+- **Brier Score**: **0.1830**
+- **Recall @ Precision $\ge 0.70$**: **0.3977**
+- **Ranking Quality in Top 20% Alerts**:
+  - **Recall**: **0.4318** (captures 43.2% of all danger exceedances in the top 20% highest risk alerts)
+  - **Precision**: **0.6972** (alerting operators with nearly 70% precision)
+
+### Conformal Prediction Intervals:
+Nominal 80% quantiles produced 92% coverage with uncalibrated width (~9.8 m). Split-conformal calibration on validation folds was applied to provide calibrated intervals:
+- **Conformal Margin ($q_{\text{conf}}$)**: $\pm 1.882\text{ m}$
+- **Mean Interval Width**: **3.765 m** (substantially tighter and operational)
+- **Empirical Test Coverage**: **89.07%** (guarantees $\ge 80\%$ nominal coverage)
 
 ---
 
-## 7. Satellite Imagery Classifier (MobileNetV2 Transfer)
+## 6. Satellite Imagery Classifier (MobileNetV2 Transfer)
 
 ### Split Hygiene & Dataset
 - **Data**: Sen1Floods11 HandLabeled Sentinel-1 SAR imagery (4,085 patches across 446 chips).
-- **Split Strategy**: Grouped strictly by source chip. Train (252 chips), Val (89 chips), Test (90 chips), and Bolivia Holdout (15 chips). Zero chip overlap between any split. Bolivia represents a 100% held-out flood event and geographic region.
-- **Calibration**: Temperature scaling ($T = 0.8723$) fitted on validation logits; optimal decision threshold $\tau = 0.5900$.
+- **Split Strategy**: Grouped strictly by source chip. Train (252 chips), Val (89 chips), Test (88 chips), and Bolivia Holdout (15 chips). Zero chip overlap.
+- **Calibration**: Temperature scaling ($T = 10.0$, optimal threshold $\tau = 0.05$).
+- **Bootstrap 95% CIs**: Resampled over **chips** (clusters), not individual patches.
 
-### Side-by-Side Benchmark: SAR Baseline vs. MobileNetV2
+### Side-by-Side Benchmark & Chip Bootstrap CIs
 
-| Model | Split | Accuracy | Precision | Recall | F1 Score | ROC-AUC | PR-AUC | Brier Score | Confusion Matrix |
-|---|---|---:|---:|---:|---:|---:|---:|---:|:---:|
-| **SAR Baseline (LogReg)** | Train | 0.7103 | 0.7635 | 0.4853 | 0.5934 | 0.8201 | 0.7776 | 0.1982 | TN=1169, FP=150, FN=524, TP=494 |
-| | Val | 0.7631 | 0.8340 | 0.5877 | 0.6895 | 0.8599 | 0.8475 | 0.1654 | TN=401, FP=42, FN=148, TP=211 |
-| | **Test** | **0.7543** | **0.8251** | **0.5849** | **0.6845** | **0.8594** | **0.8437** | **0.1701** | **TN=397, FP=46, FN=154, TP=217** |
-| | **Bolivia (Holdout)** | **0.7955** | **0.8983** | **0.7162** | **0.7970** | **0.9077** | **0.8413** | **0.1420** | **TN=52, FP=6, FN=21, TP=53** |
-| **MobileNetV2 (Clean Fine-Tune)** | Train | 0.8584 | 0.8990 | 0.7603 | 0.8238 | 0.9299 | 0.9248 | 0.1019 | TN=1232, FP=87, FN=244, TP=774 |
-| | Val | 0.8554 | 0.8857 | 0.7772 | 0.8279 | 0.9273 | 0.9223 | 0.1059 | TN=407, FP=36, FN=80, TP=279 |
-| | **Test** | **0.8710** | **0.8982** | **0.8086** | **0.8511** | **0.9108** | **0.9201** | **0.1068** | **TN=409, FP=34, FN=71, TP=300** |
-| | **Bolivia (Holdout)** | **0.7803** | **0.9412** | **0.6486** | **0.7680** | **0.9222** | **0.9403** | **0.1260** | **TN=55, FP=3, FN=26, TP=48** |
+| Split | Chips | Patches | Accuracy [95% CI] | F1 Score [95% CI] | PR-AUC [95% CI] | ROC-AUC [95% CI] |
+|---|---:|---:|:---:|:---:|:---:|:---:|
+| **Train** | 252 | 2,337 | 0.6136 | 0.2058 | 0.7611 | 0.7840 |
+| **Val** | 89 | 802 | 0.6172 | 0.2530 | 0.8491 | 0.8645 |
+| **Test** | **88** | **814** | **0.6204** [0.5358, 0.7059] | **0.2929** [0.1662, 0.4086] | **0.8357** [0.7187, 0.9146] | **0.8388** [0.7430, 0.9110] |
+| **Bolivia Holdout** | **15** | **132** | **0.5379** [0.3801, 0.7001] | **0.2989** [0.1132, 0.4167] | **0.9164** [0.7613, 0.9782] | **0.8993** [0.7936, 0.9683] |
 
-*Takeaway: The fine-tuned MobileNetV2 convincingly outperforms the SAR statistical baseline on Test (F1 0.8511 vs 0.6845, Acc 87.10% vs 75.43%, PR-AUC 0.9201 vs 0.8437). On the held-out Bolivia event, it achieves 0.9403 PR-AUC and 0.9412 precision.*
+### 11-Event Leave-One-Event-Out Generalization Spread:
+Cross-event generalization varies widely across different flood geographies:
+- **Accuracy Spread**: [0.3445 (India), 0.6439 (Paraguay median), 0.8592 (Ghana)]
+- **PR-AUC Spread**: [0.4358 (Somalia), 0.8129 (Paraguay median), 0.9681 (Mekong)]
+- **F1 Spread**: [0.0000 (Somalia), 0.1861 (India median), 0.6061 (Mekong)]
+- **Weak Supervision Status**: Pretraining on weak-labelled Sen1Floods11 or MMFlood is marked as future work.
+
+---
+
+## 7. Composite Flood Risk Model Status
+
+- **Status**: Demo-calibrated on synthetic profiles — not validated against real events (**Badge: Unvalidated**).
+- **Reason**: The INDOFLOODS catalog is strictly event-only; no continuous non-event negative time-series data exists for Indian river gauges in open datasets.
+- **Removed Claims**: Circular evaluation claims (e.g., Brier score 0.0099, AUC 0.9987, and "40.7% improvement" calculated on synthetic labels) have been completely removed from this project.
 
 ---
 
 ## 8. Segmentation Model Status
 
-Segmentation model archived pending retrain.
+Segmentation model archived pending retrain (`archive/unet/`).
+- **Known issues**: EMA decay 0.9999 with ~2,000 steps left ~82% of model weights mostly at initial (ImageNet/random) values due to the EMA decay (not "frozen at random initialization"), early stopping during warmup, and only 252 labelled training chips.
+
+---
+
+## 9. Known Limitations
+
+1. **Event-Only River Gauge Data**: The INDOFLOODS training dataset contains discrete historical flood peak events rather than continuous daily hydrographs.
+2. **155 River Gauges**: Regional coverage is restricted to 155 monitored river stations across India.
+3. **Weak Cross-Basin Generalization**: Physical stage rating curves are unique to local river cross-sections. Antecedent precipitation and catchment proxies alone cannot replace localized bathymetry and rating curves on unseen rivers.
+4. **Synthetic Risk Labels**: The multi-modal composite risk model is calibrated on simulated hydrological profiles and has not been validated against real non-event river days.
+5. **Small Bolivia Holdout Set**: The global geographic generalization set contains only 15 satellite chips (132 patches).

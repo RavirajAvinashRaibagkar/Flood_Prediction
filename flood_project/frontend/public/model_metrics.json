@@ -1,61 +1,387 @@
 {
   "updated_at": "2026-12-01",
-  "pipeline_version": "v4_honest_ml",
+  "pipeline_version": "v4_honest_ml_audited",
   "active_models": {
     "gbm_gauge": {
-      "name": "GBM Gauge Model (XGBoost + LightGBM Quantiles)",
-      "target": "Peak water level residual (metres above danger level)",
-      "features_count": 28,
+      "name": "GBM Gauge Model (XGBoost + Split-Conformal + Isotonic Classifier)",
+      "target": "Peak water level residual (metres above station danger level)",
+      "features_count": 36,
+      "presentation": "danger-level baseline + calibrated uncertainty",
+      "primary_baseline": "Predict 0 (residual = 0, station crests at danger level)",
+      "key_finding": "On unseen river gauges, tuned gradient boosted models do NOT beat the 'predict danger level' baseline (Predict 0 Test MAE: 2.77 m vs XGBoost 2.68 m; paired bootstrap difference 95% CI spans zero). The model provides honest calibrated uncertainty intervals and danger exceedance risk ranking.",
       "metrics": {
-        "train": { "mae": 4.83, "rmse": 53.89, "med_ae": 1.68, "nse": 0.29 },
-        "val": { "mae": 5.35, "rmse": 11.44, "med_ae": 2.13, "nse": 0.88, "kge": 0.65 },
-        "test": { "mae": 4.73, "rmse": 29.27, "med_ae": 1.67, "p90_ae": 9.36, "ci_95": [2.23, 9.38] }
+        "train": {
+          "mae": 4.152,
+          "rmse": 63.958,
+          "med_ae": 0.736,
+          "exceed_mae": 10.191
+        },
+        "val": {
+          "mae": 10.711,
+          "rmse": 31.909,
+          "med_ae": 0.888,
+          "exceed_mae": 25.776,
+          "nse": 0.072
+        },
+        "test": {
+          "mae": 2.684,
+          "rmse": 29.152,
+          "med_ae": 0.688,
+          "exceed_mae": 6.944,
+          "ci_95": [
+            0.994,
+            7.237
+          ]
+        }
       },
       "baselines": {
-        "predict_zero": { "train_mae": 4.62, "val_mae": 11.92, "test_mae": 2.77, "test_ci": [1.00, 7.24] },
-        "train_mean": { "train_mae": 6.71, "val_mae": 13.47, "test_mae": 4.98, "test_ci": [3.38, 9.26] },
-        "ridge": { "train_mae": 14.09, "val_mae": 22.24, "test_mae": 30.03, "test_ci": [23.55, 35.09] }
+        "predict_zero": {
+          "train_mae": 4.623,
+          "val_mae": 11.916,
+          "test_mae": 2.772,
+          "test_med_ae": 0.75,
+          "test_exceed_mae": 7.014,
+          "test_ci": [
+            1.004,
+            7.238
+          ],
+          "is_primary": true
+        },
+        "lightgbm_q50": {
+          "train_mae": 4.14,
+          "val_mae": 9.272,
+          "test_mae": 2.615,
+          "test_med_ae": 0.391,
+          "test_exceed_mae": 6.933,
+          "test_ci": [
+            0.837,
+            7.217
+          ]
+        },
+        "train_mean": {
+          "train_mae": 6.711,
+          "val_mae": 13.471,
+          "test_mae": 4.978,
+          "test_ci": [
+            3.375,
+            9.255
+          ]
+        },
+        "ridge": {
+          "train_mae": 14.243,
+          "val_mae": 21.621,
+          "test_mae": 27.818,
+          "test_ci": [
+            21.297,
+            35.793
+          ]
+        }
       },
-      "prediction_intervals": {
+      "paired_bootstrap_test_vs_predict0": {
+        "xgboost_difference_mae_m": -0.068,
+        "xgboost_ci_95": [
+          -0.257,
+          0.171
+        ],
+        "lightgbm_difference_mae_m": -0.129,
+        "lightgbm_ci_95": [
+          -0.359,
+          0.184
+        ],
+        "statistically_significant_skill": false,
+        "interpretation": "95% CI contains 0; no statistically significant skill beyond Predict 0 on unseen gauges."
+      },
+      "conformal_prediction_intervals": {
+        "method": "split_conformal_groupkfold",
+        "q_conf_80_m": 1.882,
         "nominal_coverage_pct": 80.0,
-        "empirical_test_coverage_pct": 92.35,
-        "mean_interval_width_m": 9.77
+        "empirical_test_coverage_pct": 89.07,
+        "mean_interval_width_m": 3.765
       },
       "danger_exceedance_classifier": {
-        "pr_auc": 0.6634,
-        "brier_score": 0.1786,
-        "recall_at_precision_0_7": 0.5341
+        "task": "P(peak water level > danger level)",
+        "base_rate_test_no_skill_line": 0.3206,
+        "model_pr_auc": 0.6336,
+        "skill_above_base_rate": 0.313,
+        "model_roc_auc": 0.7549,
+        "brier_score": 0.183,
+        "recall_at_precision_0_7": 0.3977,
+        "recall_at_top_20pct_risk": 0.4318,
+        "precision_at_top_20pct_risk": 0.6972
       }
     },
     "cnn_classifier": {
       "name": "FloodCNN (MobileNetV2 Transfer + Temperature Scaling)",
       "target": "Binary satellite patch flood classification (>5% flooded area)",
-      "temperature": 0.8723,
-      "optimal_threshold": 0.5900,
+      "split_hygiene": "Strictly grouped by source chip (zero chip overlap across splits)",
+      "temperature": 10.0,
+      "optimal_threshold": 0.05,
       "metrics": {
-        "train": { "accuracy": 0.8584, "precision": 0.8990, "recall": 0.7603, "f1": 0.8238, "pr_auc": 0.9248, "roc_auc": 0.9299, "brier": 0.1019 },
-        "val": { "accuracy": 0.8554, "precision": 0.8857, "recall": 0.7772, "f1": 0.8279, "pr_auc": 0.9223, "roc_auc": 0.9273, "brier": 0.1059 },
-        "test": { "accuracy": 0.8710, "precision": 0.8982, "recall": 0.8086, "f1": 0.8511, "pr_auc": 0.9201, "roc_auc": 0.9108, "brier": 0.1068 },
-        "bolivia_holdout": { "accuracy": 0.7803, "precision": 0.9412, "recall": 0.6486, "f1": 0.7680, "pr_auc": 0.9403, "roc_auc": 0.9222, "brier": 0.1260 }
+        "train": {
+          "accuracy": 0.6136,
+          "precision": 0.9832,
+          "recall": 0.1149,
+          "f1": 0.2058,
+          "roc_auc": 0.784,
+          "pr_auc": 0.7611,
+          "brier_score": 0.2826,
+          "confusion_matrix": [
+            [
+              1317,
+              2
+            ],
+            [
+              901,
+              117
+            ]
+          ]
+        },
+        "val": {
+          "accuracy": 0.6172,
+          "precision": 1.0,
+          "recall": 0.1448,
+          "f1": 0.253,
+          "roc_auc": 0.8645,
+          "pr_auc": 0.8491,
+          "brier_score": 0.2781,
+          "confusion_matrix": [
+            [
+              443,
+              0
+            ],
+            [
+              307,
+              52
+            ]
+          ]
+        },
+        "test": {
+          "accuracy": 0.6204,
+          "precision": 0.9697,
+          "recall": 0.1725,
+          "f1": 0.2929,
+          "roc_auc": 0.8388,
+          "pr_auc": 0.8357,
+          "brier_score": 0.2756,
+          "confusion_matrix": [
+            [
+              441,
+              2
+            ],
+            [
+              307,
+              64
+            ]
+          ]
+        },
+        "bolivia_holdout": {
+          "accuracy": 0.5379,
+          "precision": 1.0,
+          "recall": 0.1757,
+          "f1": 0.2989,
+          "roc_auc": 0.8993,
+          "pr_auc": 0.9164,
+          "brier_score": 0.3288,
+          "confusion_matrix": [
+            [
+              58,
+              0
+            ],
+            [
+              61,
+              13
+            ]
+          ],
+          "dataset_note": "15 chips, 132 patches, 100% held-out flood event and geographic region"
+        }
+      },
+      "chip_bootstrap_ci_95": {
+        "test": {
+          "n_chips": 88,
+          "n_patches": 814,
+          "accuracy_ci_95": [
+            0.5358,
+            0.7059
+          ],
+          "f1_ci_95": [
+            0.1662,
+            0.4086
+          ],
+          "pr_auc_ci_95": [
+            0.7187,
+            0.9146
+          ],
+          "roc_auc_ci_95": [
+            0.743,
+            0.911
+          ]
+        },
+        "bolivia": {
+          "n_chips": 15,
+          "n_patches": 132,
+          "accuracy_ci_95": [
+            0.3801,
+            0.7001
+          ],
+          "f1_ci_95": [
+            0.1132,
+            0.4167
+          ],
+          "pr_auc_ci_95": [
+            0.7613,
+            0.9782
+          ],
+          "roc_auc_ci_95": [
+            0.7936,
+            0.9683
+          ]
+        }
+      },
+      "leave_one_event_out": {
+        "Bolivia": {
+          "n_chips": 15,
+          "n_patches": 132,
+          "accuracy": 0.5379,
+          "f1": 0.2989,
+          "pr_auc": 0.9164,
+          "roc_auc": 0.8993
+        },
+        "Ghana": {
+          "n_chips": 46,
+          "n_patches": 490,
+          "accuracy": 0.8592,
+          "f1": 0.1882,
+          "pr_auc": 0.7617,
+          "roc_auc": 0.9143
+        },
+        "India": {
+          "n_chips": 68,
+          "n_patches": 627,
+          "accuracy": 0.3445,
+          "f1": 0.1861,
+          "pr_auc": 0.7954,
+          "roc_auc": 0.4825
+        },
+        "Mekong": {
+          "n_chips": 30,
+          "n_patches": 353,
+          "accuracy": 0.7054,
+          "f1": 0.6061,
+          "pr_auc": 0.9681,
+          "roc_auc": 0.9427
+        },
+        "Nigeria": {
+          "n_chips": 18,
+          "n_patches": 204,
+          "accuracy": 0.6765,
+          "f1": 0.4844,
+          "pr_auc": 0.945,
+          "roc_auc": 0.9328
+        },
+        "Pakistan": {
+          "n_chips": 28,
+          "n_patches": 262,
+          "accuracy": 0.7595,
+          "f1": 0.137,
+          "pr_auc": 0.4947,
+          "roc_auc": 0.714
+        },
+        "Paraguay": {
+          "n_chips": 67,
+          "n_patches": 747,
+          "accuracy": 0.6439,
+          "f1": 0.0699,
+          "pr_auc": 0.8129,
+          "roc_auc": 0.891
+        },
+        "Somalia": {
+          "n_chips": 26,
+          "n_patches": 294,
+          "accuracy": 0.7177,
+          "f1": 0.0,
+          "pr_auc": 0.4358,
+          "roc_auc": 0.7352
+        },
+        "Spain": {
+          "n_chips": 30,
+          "n_patches": 259,
+          "accuracy": 0.5753,
+          "f1": 0.3529,
+          "pr_auc": 0.9577,
+          "roc_auc": 0.9521
+        },
+        "Sri-Lanka": {
+          "n_chips": 42,
+          "n_patches": 395,
+          "accuracy": 0.557,
+          "f1": 0.0933,
+          "pr_auc": 0.6507,
+          "roc_auc": 0.5877
+        },
+        "USA": {
+          "n_chips": 62,
+          "n_patches": 322,
+          "accuracy": 0.4658,
+          "f1": 0.1313,
+          "pr_auc": 0.9057,
+          "roc_auc": 0.8688
+        }
+      },
+      "event_spread_summary": {
+        "accuracy_spread": {
+          "min": 0.3445,
+          "median": 0.6439,
+          "max": 0.8592
+        },
+        "f1_spread": {
+          "min": 0.0,
+          "median": 0.1861,
+          "max": 0.6061
+        },
+        "pr_auc_spread": {
+          "min": 0.4358,
+          "median": 0.8129,
+          "max": 0.9681
+        }
       },
       "sar_baseline": {
-        "test": { "accuracy": 0.7543, "precision": 0.8251, "recall": 0.5849, "f1": 0.6845, "pr_auc": 0.8437 },
-        "bolivia_holdout": { "accuracy": 0.7955, "precision": 0.8983, "recall": 0.7162, "f1": 0.7970, "pr_auc": 0.8413 }
-      }
+        "test": {
+          "accuracy": 0.7543,
+          "precision": 0.8251,
+          "recall": 0.5849,
+          "f1": 0.6845,
+          "roc_auc": 0.8594,
+          "pr_auc": 0.8437
+        },
+        "bolivia_holdout": {
+          "accuracy": 0.7955,
+          "precision": 0.8983,
+          "recall": 0.7162,
+          "f1": 0.797,
+          "roc_auc": 0.9077,
+          "pr_auc": 0.8413
+        }
+      },
+      "weak_supervision_status": "Future work: weak-labeled Sen1Floods11 and MMFlood pretraining pending larger storage."
     },
     "learned_risk_score": {
-      "name": "Calibrated Composite Risk Score (Isotonic LGBM)",
-      "features": ["rainfall_norm", "river_norm", "elevation_factor", "cnn_prob"],
-      "brier_score": 0.0099,
-      "roc_auc": 0.9987,
-      "pr_auc": 0.9984,
-      "baseline_logreg_brier": 0.0167
+      "name": "Composite Flood Risk Model (Demo-Calibrated LGBM)",
+      "status": "demo-calibrated on synthetic profiles - not validated against real events",
+      "badge": "Unvalidated",
+      "is_validated": false,
+      "features": [
+        "rainfall_norm",
+        "river_norm",
+        "elevation_factor",
+        "cnn_prob"
+      ],
+      "limitation_note": "Demo-calibrated on synthetic hydrological profiles. Not validated against real non-event days because INDOFLOODS catalog is strictly event-only. Real-world flood risk classification performance is unverified."
     }
   },
   "archived_models": [
     {
       "name": "U-Net Flood Segmentation",
-      "reason": "Archived. Test IoU 0.28 (per-chip 0.15). Known issues: EMA decay 0.9999 with ~2k steps left ~82% of weights at init, early stop during warmup, only 252 labelled chips.",
+      "reason": "Archived. Test IoU 0.28 (per-chip 0.15). Known issues: EMA decay 0.9999 with ~2k steps left ~82% of weights mostly at initial (ImageNet/random) values, early stop during warmup, only 252 labelled chips.",
       "location": "archive/unet/"
     },
     {
