@@ -125,11 +125,12 @@ Nominal 80% quantiles produced 92% coverage with uncalibrated width (~9.8 m). Sp
 | **Test** | **88** | **814** | **0.8722** [0.8183, 0.9141] | **0.8519** [0.7765, 0.9046] | **0.9201** [0.8518, 0.9659] | **0.9108** [0.8255, 0.9642] |
 | **Bolivia Holdout** | **15** | **132** | **0.7803** [0.6739, 0.8909] | **0.7680** [0.6619, 0.8733] | **0.9403** [0.8725, 0.9833] | **0.9222** [0.8428, 0.9776] |
 
-### 11-Event Leave-One-Event-Out Generalization Spread:
+### 11-Event Leave-One-Event-Out & Threshold Transfer:
 Cross-event generalization varies across different flood geographies:
 - **Accuracy Spread**: [0.7061 (Pakistan), 0.8621 (Paraguay median), 0.9688 (Mekong)]
 - **PR-AUC Spread**: [0.6494 (Pakistan), 0.9337 (USA median), 0.9857 (India)]
 - **F1 Spread**: [0.5698 (Pakistan), 0.7862 (Ghana median), 0.9704 (Mekong)]
+- **Threshold Transfer**: A single global threshold ($\tau = 0.60$) does **not** transfer uniformly across events (per-event oracle thresholds range from `0.26` for Bolivia to `0.72` for Pakistan). Furthermore, selecting a threshold from a small per-event calibration subset (~20% of event chips) overfits and **hurts F1 on 7 of 11 events** compared to the global threshold (e.g., Paraguay F1 drops `0.801 -> 0.683`, Sri-Lanka `0.677 -> 0.629`, Bolivia `0.815 -> 0.800`), with only 3 events improving slightly (Ghana `+0.017`, India `+0.028`, Nigeria `+0.029`).
 - **Weak Supervision Status**: Pretraining on weak-labelled Sen1Floods11 or MMFlood is marked as future work.
 
 ---

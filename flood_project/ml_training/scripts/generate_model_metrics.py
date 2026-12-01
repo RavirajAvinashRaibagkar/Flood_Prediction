@@ -158,6 +158,8 @@ def generate():
         },
         "chip_bootstrap_ci_95": cnn_data["chip_bootstrap_ci_95"],
         "leave_one_event_out": cnn_data["leave_one_event_out"],
+        "threshold_transfer": cnn_data.get("threshold_transfer", {}),
+        "threshold_transfer_note": "Decision threshold does NOT transfer uniformly across events (per-event oracle thresholds span 0.26 to 0.72), and small-subset per-event calibration (20% of chips) degrades F1 on 7 of 11 events due to small-sample overfitting.",
         "event_spread_summary": cnn_data["event_spread_summary"],
         "sar_baseline": {
             "test": sar_data["test"],

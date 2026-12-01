@@ -310,17 +310,51 @@ def audit_cnn_classifier(df):
         print(f"    PR-AUC:   95% CI {ci_dict['pr_auc_ci_95']}")
         print(f"    ROC-AUC:  95% CI {ci_dict['roc_auc_ci_95']}")
 
-    # Leave-One-Event-Out across the 11 events
+    # Leave-One-Event-Out & Per-Event Threshold Transfer across the 11 events
     print("\n" + "=" * 90)
-    print("LEAVE-ONE-EVENT-OUT EVALUATION ACROSS THE 11 EVENTS")
+    print("LEAVE-ONE-EVENT-OUT & THRESHOLD TRANSFER EVALUATION ACROSS THE 11 EVENTS")
     print("=" * 90)
     event_metrics = {}
+    threshold_transfer = {}
+    rng_th = np.random.default_rng(42)
+
     for ev in sorted(df["event"].unique()):
         sub_ev = df[df["event"] == ev].reset_index(drop=True)
-        acc = float(accuracy_score(sub_ev["label"], (sub_ev["prob_cal"] >= best_th).astype(int)))
-        f1 = float(f1_score(sub_ev["label"], (sub_ev["prob_cal"] >= best_th).astype(int), zero_division=0))
-        pr_a = float(average_precision_score(sub_ev["label"], sub_ev["prob_raw"])) if sub_ev["label"].nunique() > 1 else None
-        roc_a = float(roc_auc_score(sub_ev["label"], sub_ev["prob_raw"])) if sub_ev["label"].nunique() > 1 else None
+        p_ev = sub_ev["prob_cal"].to_numpy()
+        y_ev = sub_ev["label"].to_numpy()
+        acc = float(accuracy_score(y_ev, (p_ev >= best_th).astype(int)))
+        f1 = float(f1_score(y_ev, (p_ev >= best_th).astype(int), zero_division=0))
+        pr_a = float(average_precision_score(y_ev, sub_ev["prob_raw"])) if sub_ev["label"].nunique() > 1 else None
+        roc_a = float(roc_auc_score(y_ev, sub_ev["prob_raw"])) if sub_ev["label"].nunique() > 1 else None
+
+        # Oracle best threshold on this event (diagnostic only)
+        oracle_th, oracle_f1 = best_th, 0.0
+        for th in np.linspace(0.05, 0.95, 91):
+            f_th = f1_score(y_ev, (p_ev >= th).astype(int), zero_division=0)
+            if f_th > oracle_f1:
+                oracle_f1 = float(f_th)
+                oracle_th = float(th)
+
+        # Small calibration subset (3 chips or ~20%, min 2) -> evaluate on remaining chips
+        ev_chips = sorted(sub_ev["chip_id"].unique())
+        n_cal = min(max(2, int(round(0.2 * len(ev_chips)))), max(1, len(ev_chips) - 2))
+        cal_chips = set(rng_th.choice(ev_chips, size=n_cal, replace=False))
+        cal_mask = sub_ev["chip_id"].isin(cal_chips).to_numpy()
+        eval_mask = ~cal_mask
+
+        cal_th = best_th
+        if y_ev[cal_mask].sum() > 0 and (1 - y_ev[cal_mask]).sum() > 0:
+            best_cal_f1 = -1.0
+            for th in np.linspace(0.05, 0.95, 91):
+                f_c = f1_score(y_ev[cal_mask], (p_ev[cal_mask] >= th).astype(int), zero_division=0)
+                if f_c > best_cal_f1:
+                    best_cal_f1 = f_c
+                    cal_th = float(th)
+
+        acc_without = float(accuracy_score(y_ev[eval_mask], (p_ev[eval_mask] >= best_th).astype(int)))
+        f1_without = float(f1_score(y_ev[eval_mask], (p_ev[eval_mask] >= best_th).astype(int), zero_division=0))
+        acc_with = float(accuracy_score(y_ev[eval_mask], (p_ev[eval_mask] >= cal_th).astype(int)))
+        f1_with = float(f1_score(y_ev[eval_mask], (p_ev[eval_mask] >= cal_th).astype(int), zero_division=0))
 
         event_metrics[ev] = {
             "n_chips": int(sub_ev["chip_id"].nunique()),
@@ -329,11 +363,28 @@ def audit_cnn_classifier(df):
             "f1": round(f1, 4),
             "pr_auc": round(pr_a, 4) if pr_a is not None else None,
             "roc_auc": round(roc_a, 4) if roc_a is not None else None,
+            "oracle_best_threshold": round(oracle_th, 4),
+            "oracle_best_f1": round(oracle_f1, 4),
+        }
+        threshold_transfer[ev] = {
+            "cal_chips": int(n_cal),
+            "eval_chips": int(len(ev_chips) - n_cal),
+            "global_threshold": round(best_th, 4),
+            "cal_subset_threshold": round(cal_th, 4),
+            "oracle_threshold": round(oracle_th, 4),
+            "acc_without_cal": round(acc_without, 4),
+            "f1_without_cal": round(f1_without, 4),
+            "acc_with_cal": round(acc_with, 4),
+            "f1_with_cal": round(f1_with, 4),
         }
         pr_str = f"{pr_a:.4f}" if pr_a is not None else "N/A"
-        print(f"  {ev:<12}: Chips={event_metrics[ev]['n_chips']:<2}, Patches={len(sub_ev):<4}, Acc={acc:.4f}, F1={f1:.4f}, PR-AUC={pr_str}")
+        print(
+            f"  {ev:<10}: Chips={event_metrics[ev]['n_chips']:<2} | Global(th={best_th:.2f}) Acc={acc_without:.3f} F1={f1_without:.3f} | "
+            f"LocalCal(th={cal_th:.2f}) Acc={acc_with:.3f} F1={f1_with:.3f} | OracleTh={oracle_th:.2f} | PR-AUC={pr_str}"
+        )
 
     cnn_report["leave_one_event_out"] = event_metrics
+    cnn_report["threshold_transfer"] = threshold_transfer
 
     acc_list = [m["accuracy"] for m in event_metrics.values()]
     f1_list = [m["f1"] for m in event_metrics.values()]

@@ -244,7 +244,9 @@
           "accuracy": 0.7803,
           "f1": 0.768,
           "pr_auc": 0.9403,
-          "roc_auc": 0.9222
+          "roc_auc": 0.9222,
+          "oracle_best_threshold": 0.26,
+          "oracle_best_f1": 0.8765
         },
         "Ghana": {
           "n_chips": 46,
@@ -252,7 +254,9 @@
           "accuracy": 0.9367,
           "f1": 0.7862,
           "pr_auc": 0.8724,
-          "roc_auc": 0.9776
+          "roc_auc": 0.9776,
+          "oracle_best_threshold": 0.35,
+          "oracle_best_f1": 0.8199
         },
         "India": {
           "n_chips": 68,
@@ -260,7 +264,9 @@
           "accuracy": 0.8628,
           "f1": 0.8979,
           "pr_auc": 0.9857,
-          "roc_auc": 0.9626
+          "roc_auc": 0.9626,
+          "oracle_best_threshold": 0.39,
+          "oracle_best_f1": 0.9382
         },
         "Mekong": {
           "n_chips": 30,
@@ -268,7 +274,9 @@
           "accuracy": 0.9688,
           "f1": 0.9704,
           "pr_auc": 0.9847,
-          "roc_auc": 0.9892
+          "roc_auc": 0.9892,
+          "oracle_best_threshold": 0.6,
+          "oracle_best_f1": 0.9704
         },
         "Nigeria": {
           "n_chips": 18,
@@ -276,7 +284,9 @@
           "accuracy": 0.9069,
           "f1": 0.8927,
           "pr_auc": 0.9746,
-          "roc_auc": 0.9696
+          "roc_auc": 0.9696,
+          "oracle_best_threshold": 0.33,
+          "oracle_best_f1": 0.9355
         },
         "Pakistan": {
           "n_chips": 28,
@@ -284,7 +294,9 @@
           "accuracy": 0.7061,
           "f1": 0.5698,
           "pr_auc": 0.6494,
-          "roc_auc": 0.7914
+          "roc_auc": 0.7914,
+          "oracle_best_threshold": 0.72,
+          "oracle_best_f1": 0.5867
         },
         "Paraguay": {
           "n_chips": 67,
@@ -292,7 +304,9 @@
           "accuracy": 0.8621,
           "f1": 0.7813,
           "pr_auc": 0.8817,
-          "roc_auc": 0.8903
+          "roc_auc": 0.8903,
+          "oracle_best_threshold": 0.55,
+          "oracle_best_f1": 0.7893
         },
         "Somalia": {
           "n_chips": 26,
@@ -300,7 +314,9 @@
           "accuracy": 0.8435,
           "f1": 0.6515,
           "pr_auc": 0.8007,
-          "roc_auc": 0.888
+          "roc_auc": 0.888,
+          "oracle_best_threshold": 0.44,
+          "oracle_best_f1": 0.7135
         },
         "Spain": {
           "n_chips": 30,
@@ -308,7 +324,9 @@
           "accuracy": 0.9228,
           "f1": 0.9281,
           "pr_auc": 0.9809,
-          "roc_auc": 0.9769
+          "roc_auc": 0.9769,
+          "oracle_best_threshold": 0.56,
+          "oracle_best_f1": 0.9366
         },
         "Sri-Lanka": {
           "n_chips": 42,
@@ -316,7 +334,9 @@
           "accuracy": 0.7418,
           "f1": 0.6458,
           "pr_auc": 0.8124,
-          "roc_auc": 0.7984
+          "roc_auc": 0.7984,
+          "oracle_best_threshold": 0.28,
+          "oracle_best_f1": 0.7344
         },
         "USA": {
           "n_chips": 62,
@@ -324,9 +344,135 @@
           "accuracy": 0.8354,
           "f1": 0.8515,
           "pr_auc": 0.9337,
-          "roc_auc": 0.9046
+          "roc_auc": 0.9046,
+          "oracle_best_threshold": 0.61,
+          "oracle_best_f1": 0.8539
         }
       },
+      "threshold_transfer": {
+        "Bolivia": {
+          "cal_chips": 3,
+          "eval_chips": 12,
+          "global_threshold": 0.6,
+          "cal_subset_threshold": 0.22,
+          "oracle_threshold": 0.26,
+          "acc_without_cal": 0.8421,
+          "f1_without_cal": 0.8148,
+          "acc_with_cal": 0.7684,
+          "f1_with_cal": 0.8
+        },
+        "Ghana": {
+          "cal_chips": 9,
+          "eval_chips": 37,
+          "global_threshold": 0.6,
+          "cal_subset_threshold": 0.43,
+          "oracle_threshold": 0.35,
+          "acc_without_cal": 0.9237,
+          "f1_without_cal": 0.768,
+          "acc_with_cal": 0.9237,
+          "f1_with_cal": 0.7852
+        },
+        "India": {
+          "cal_chips": 14,
+          "eval_chips": 54,
+          "global_threshold": 0.6,
+          "cal_subset_threshold": 0.52,
+          "oracle_threshold": 0.39,
+          "acc_without_cal": 0.8425,
+          "f1_without_cal": 0.8886,
+          "acc_with_cal": 0.8793,
+          "f1_with_cal": 0.9175
+        },
+        "Mekong": {
+          "cal_chips": 6,
+          "eval_chips": 24,
+          "global_threshold": 0.6,
+          "cal_subset_threshold": 0.37,
+          "oracle_threshold": 0.6,
+          "acc_without_cal": 0.9783,
+          "f1_without_cal": 0.9804,
+          "acc_with_cal": 0.9565,
+          "f1_with_cal": 0.9618
+        },
+        "Nigeria": {
+          "cal_chips": 4,
+          "eval_chips": 14,
+          "global_threshold": 0.6,
+          "cal_subset_threshold": 0.25,
+          "oracle_threshold": 0.33,
+          "acc_without_cal": 0.9146,
+          "f1_without_cal": 0.8871,
+          "acc_with_cal": 0.9329,
+          "f1_with_cal": 0.916
+        },
+        "Pakistan": {
+          "cal_chips": 6,
+          "eval_chips": 22,
+          "global_threshold": 0.6,
+          "cal_subset_threshold": 0.92,
+          "oracle_threshold": 0.72,
+          "acc_without_cal": 0.7246,
+          "f1_without_cal": 0.5899,
+          "acc_with_cal": 0.8309,
+          "f1_with_cal": 0.5333
+        },
+        "Paraguay": {
+          "cal_chips": 13,
+          "eval_chips": 54,
+          "global_threshold": 0.6,
+          "cal_subset_threshold": 0.17,
+          "oracle_threshold": 0.55,
+          "acc_without_cal": 0.8829,
+          "f1_without_cal": 0.8011,
+          "acc_with_cal": 0.731,
+          "f1_with_cal": 0.6828
+        },
+        "Somalia": {
+          "cal_chips": 5,
+          "eval_chips": 21,
+          "global_threshold": 0.6,
+          "cal_subset_threshold": 0.33,
+          "oracle_threshold": 0.44,
+          "acc_without_cal": 0.8375,
+          "f1_without_cal": 0.6061,
+          "acc_with_cal": 0.725,
+          "f1_with_cal": 0.6071
+        },
+        "Spain": {
+          "cal_chips": 6,
+          "eval_chips": 24,
+          "global_threshold": 0.6,
+          "cal_subset_threshold": 0.65,
+          "oracle_threshold": 0.56,
+          "acc_without_cal": 0.9178,
+          "f1_without_cal": 0.9262,
+          "acc_with_cal": 0.9087,
+          "f1_with_cal": 0.9167
+        },
+        "Sri-Lanka": {
+          "cal_chips": 8,
+          "eval_chips": 34,
+          "global_threshold": 0.6,
+          "cal_subset_threshold": 0.06,
+          "oracle_threshold": 0.28,
+          "acc_without_cal": 0.7987,
+          "f1_without_cal": 0.6768,
+          "acc_with_cal": 0.5503,
+          "f1_with_cal": 0.6286
+        },
+        "USA": {
+          "cal_chips": 12,
+          "eval_chips": 50,
+          "global_threshold": 0.6,
+          "cal_subset_threshold": 0.26,
+          "oracle_threshold": 0.61,
+          "acc_without_cal": 0.879,
+          "f1_without_cal": 0.8855,
+          "acc_with_cal": 0.7621,
+          "f1_with_cal": 0.8139
+        }
+      },
+      "threshold_transfer_note": "Decision threshold does NOT transfer uniformly across events (per-event oracle thresholds span 0.26 to 0.72), and small-subset per-event calibration (20% of chips) degrades F1 on 7 of 11 events due to small-sample overfitting.",
       "event_spread_summary": {
         "accuracy_spread": {
           "min": 0.7061,
