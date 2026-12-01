@@ -333,16 +333,19 @@ class TestNoUnsafeDeserialization:
 
     @pytest.mark.parametrize("source_file", [
         "eval.py",
-        "run_full_eval_v3.py",
-        "train_lstm_v3.py",
-        "attention_pooling.py",
+        "train_gbm.py",
+        "eval_gbm.py",
+        "train_cnn_clean.py",
+        "eval_cnn_audit.py",
+        "../archive/lstm_v3/run_full_eval_v3.py",
+        "../archive/lstm_v3/train_lstm_v3.py",
+        "../archive/lstm_v3/attention_pooling.py",
     ])
     def test_no_unsafe_deserialization_in_source(self, source_file):
         """Check for actual function CALLS, not docstring/comment mentions."""
         import re
-        path = ML_DIR / source_file
-        if not path.exists():
-            pytest.skip(f"{source_file} not found")
+        path = (ML_DIR / source_file).resolve()
+        assert path.exists(), f"Expected source file not found: {path}"
         content = path.read_text(encoding="utf-8")
         # Match actual calls like keras.config.enable_unsafe_deserialization()
         # but NOT comments like "# no enable_unsafe_deserialization" or docstrings
@@ -357,14 +360,15 @@ class TestNoUnsafeDeserialization:
         )
 
     @pytest.mark.parametrize("backend_file", [
-        "lstm_water_prediction.py",
+        "gbm_gauge_model.py",
+        "cnn_flood_classifier.py",
+        "../../archive/lstm_v3/lstm_water_prediction.py",
     ])
     def test_no_unsafe_deserialization_in_backend(self, backend_file):
         """Check for actual function CALLS, not docstring/comment mentions."""
         import re
-        path = ML_DIR / ".." / "backend" / "models" / backend_file
-        if not path.exists():
-            pytest.skip(f"{backend_file} not found")
+        path = (ML_DIR / ".." / "backend" / "models" / backend_file).resolve()
+        assert path.exists(), f"Expected backend file not found: {path}"
         content = path.read_text(encoding="utf-8")
         call_pattern = re.compile(
             r'^[^#\'"]*enable_unsafe_deserialization\s*\(',
