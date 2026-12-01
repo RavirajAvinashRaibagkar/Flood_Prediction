@@ -4,6 +4,9 @@ sqlalchemy
 numpy
 pandas
 scikit-learn
+xgboost
+lightgbm
+joblib
 pillow
 shapely>=2.0.0
 python-multipart

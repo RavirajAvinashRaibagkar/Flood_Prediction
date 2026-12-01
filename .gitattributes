@@ -1,0 +1,3 @@
+*.sh text eol=lf
+flood_project/ml_training/saved_models/gbm_q*.txt -text
+flood_project/backend/saved_models/gbm_q*.txt -text

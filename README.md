@@ -89,6 +89,25 @@ bash run_all.sh
 
 ---
 
+## 3b. Docker Deployment
+
+A multi-container setup is provided via `docker-compose.yml`:
+- **Backend** (`flood_project/backend/Dockerfile`): Python 3.12 + FastAPI/Uvicorn on port `8000` with `/health` healthcheck.
+- **Frontend** (`flood_project/frontend/Dockerfile`): Node 20 build + Nginx serving SPA + `/api` & `/health` reverse proxy on port `3000`.
+
+```bash
+# Build and start backend + frontend
+docker compose up --build -d
+
+# Check backend health (loaded model names, versions, metric dates)
+curl http://localhost:8000/health
+
+# Stop services
+docker compose down
+```
+
+---
+
 ## 4. Documentation Index
 
 | Document | Location | Purpose |
