@@ -155,7 +155,9 @@ def predict_in_batches(model, file_paths, target_size=(224, 224), batch_size=32)
 
 
 def audit_cnn_classifier(df):
-    model_path = MODELS_DIR / "cnn_flood_classifier_phase3.keras"
+    model_path = MODELS_DIR / "cnn_v2_best.keras"
+    if not model_path.exists():
+        model_path = MODELS_DIR / "cnn_flood_classifier_phase3.keras"
     if not model_path.exists():
         model_path = MODELS_DIR / "cnn_flood_classifier.h5"
     logger.info("Loading CNN model from %s", model_path)
@@ -181,7 +183,7 @@ def audit_cnn_classifier(df):
             "chip_ids": sub["chip_id"].to_numpy(),
         }
 
-    # Optimize Temperature Scaling and Threshold on VAL split
+    # Optimize Temperature Scaling on VAL logits, then threshold on calibrated VAL probs
     val_probs = split_predictions["val"]["probs"]
     val_y = split_predictions["val"]["y"]
 
@@ -190,17 +192,11 @@ def audit_cnn_classifier(df):
         p = np.clip(p, eps, 1.0 - eps)
         return np.log(p / (1.0 - p))
 
+    def apply_temp(p_arr, T):
+        scaled = p_to_logit(p_arr) / T
+        return 1.0 / (1.0 + np.exp(-scaled))
+
     val_logits = p_to_logit(val_probs)
-
-    best_th = 0.5
-    best_f1 = 0
-    for th in np.linspace(0.05, 0.95, 181):
-        f = f1_score(val_y, (val_probs >= th).astype(int), zero_division=0)
-        if f > best_f1:
-            best_f1 = f
-            best_th = float(th)
-
-    logger.info("Optimal decision threshold on validation set: %.4f (Val F1: %.4f)", best_th, best_f1)
 
     def nll_obj(params):
         T = params[0]
@@ -209,9 +205,22 @@ def audit_cnn_classifier(df):
         p = np.clip(p, eps, 1.0 - eps)
         return -np.mean(val_y * np.log(p) + (1.0 - val_y) * np.log(1.0 - p))
 
-    opt_res = minimize(nll_obj, [1.5], bounds=[(0.1, 10.0)])
+    opt_res = minimize(nll_obj, [1.0], bounds=[(0.1, 10.0)])
     optimal_T = float(opt_res.x[0])
     logger.info("Optimal scaling temperature T: %.4f", optimal_T)
+
+    val_probs_cal = apply_temp(val_probs, optimal_T)
+    best_th = 0.5
+    best_f1 = 0
+    for th in np.linspace(0.05, 0.95, 181):
+        f = f1_score(val_y, (val_probs_cal >= th).astype(int), zero_division=0)
+        if f > best_f1:
+            best_f1 = f
+            best_th = float(th)
+
+    logger.info("Optimal decision threshold on calibrated validation set: %.4f (Val F1: %.4f)", best_th, best_f1)
+
+    df["prob_cal"] = apply_temp(df["prob_raw"].to_numpy(dtype=np.float32), optimal_T)
 
     cnn_report = {
         "model_file": model_path.name,
@@ -235,9 +244,8 @@ def audit_cnn_classifier(df):
         y_s = split_predictions[sp]["y"]
         p_raw = split_predictions[sp]["probs"]
 
-        scaled_logits = p_to_logit(p_raw) / optimal_T
-        p_cal = 1.0 / (1.0 + np.exp(-scaled_logits))
-        preds = (p_raw >= best_th).astype(int)
+        p_cal = apply_temp(p_raw, optimal_T)
+        preds = (p_cal >= best_th).astype(int)
 
         acc = float(accuracy_score(y_s, preds))
         prec = float(precision_score(y_s, preds, zero_division=0))
@@ -279,7 +287,8 @@ def audit_cnn_classifier(df):
             idx = np.concatenate([chip_to_idx[c] for c in samp_c])
             y_samp = sub.loc[idx, "label"].values
             p_raw_samp = sub.loc[idx, "prob_raw"].values
-            pred_samp = (p_raw_samp >= best_th).astype(int)
+            p_cal_samp = sub.loc[idx, "prob_cal"].values
+            pred_samp = (p_cal_samp >= best_th).astype(int)
 
             accs.append(accuracy_score(y_samp, pred_samp))
             f1s.append(f1_score(y_samp, pred_samp, zero_division=0))
@@ -308,8 +317,8 @@ def audit_cnn_classifier(df):
     event_metrics = {}
     for ev in sorted(df["event"].unique()):
         sub_ev = df[df["event"] == ev].reset_index(drop=True)
-        acc = float(accuracy_score(sub_ev["label"], (sub_ev["prob_raw"] >= best_th).astype(int)))
-        f1 = float(f1_score(sub_ev["label"], (sub_ev["prob_raw"] >= best_th).astype(int), zero_division=0))
+        acc = float(accuracy_score(sub_ev["label"], (sub_ev["prob_cal"] >= best_th).astype(int)))
+        f1 = float(f1_score(sub_ev["label"], (sub_ev["prob_cal"] >= best_th).astype(int), zero_division=0))
         pr_a = float(average_precision_score(sub_ev["label"], sub_ev["prob_raw"])) if sub_ev["label"].nunique() > 1 else None
         roc_a = float(roc_auc_score(sub_ev["label"], sub_ev["prob_raw"])) if sub_ev["label"].nunique() > 1 else None
 

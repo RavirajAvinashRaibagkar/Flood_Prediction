@@ -112,23 +112,24 @@ Nominal 80% quantiles produced 92% coverage with uncalibrated width (~9.8 m). Sp
 ### Split Hygiene & Dataset
 - **Data**: Sen1Floods11 HandLabeled Sentinel-1 SAR imagery (4,085 patches across 446 chips).
 - **Split Strategy**: Grouped strictly by source chip. Train (252 chips), Val (89 chips), Test (88 chips), and Bolivia Holdout (15 chips). Zero chip overlap.
-- **Calibration**: Temperature scaling ($T = 10.0$, optimal threshold $\tau = 0.05$).
+- **Calibration**: Temperature scaling ($T = 0.8723$), optimal decision threshold $\tau = 0.6000$ fitted on calibrated validation probabilities.
 - **Bootstrap 95% CIs**: Resampled over **chips** (clusters), not individual patches.
+- **Consistency Audit**: Previous discrepancy (Test PR-AUC `0.8357` vs `0.9201`, Bolivia Acc `53.79%` vs `78.03%`) was caused by `eval_cnn_audit.py` evaluating the legacy `cnn_flood_classifier_phase3.keras` checkpoint (224×224, `T=10.0`, `th=0.05`) instead of the production `cnn_v2_best.keras` checkpoint (128×128). Note also that `flood_test_data.csv` lists 90 chips, of which 88 have extracted PNG patches (`Ghana_83483` and `USA_527077` have 0 patches). `eval_cnn_audit.py` and `cnn_audit_report.json` are now the single source of truth; `cnn_clean_benchmark.json` has been archived.
 
-### Side-by-Side Benchmark & Chip Bootstrap CIs
+### Side-by-Side Benchmark & Chip Bootstrap CIs (`cnn_v2_best.keras`)
 
 | Split | Chips | Patches | Accuracy [95% CI] | F1 Score [95% CI] | PR-AUC [95% CI] | ROC-AUC [95% CI] |
 |---|---:|---:|:---:|:---:|:---:|:---:|
-| **Train** | 252 | 2,337 | 0.6136 | 0.2058 | 0.7611 | 0.7840 |
-| **Val** | 89 | 802 | 0.6172 | 0.2530 | 0.8491 | 0.8645 |
-| **Test** | **88** | **814** | **0.6204** [0.5358, 0.7059] | **0.2929** [0.1662, 0.4086] | **0.8357** [0.7187, 0.9146] | **0.8388** [0.7430, 0.9110] |
-| **Bolivia Holdout** | **15** | **132** | **0.5379** [0.3801, 0.7001] | **0.2989** [0.1132, 0.4167] | **0.9164** [0.7613, 0.9782] | **0.8993** [0.7936, 0.9683] |
+| **Train** | 252 | 2,337 | 0.8579 | 0.8223 | 0.9248 | 0.9299 |
+| **Val** | 89 | 802 | 0.8603 | 0.8328 | 0.9223 | 0.9273 |
+| **Test** | **88** | **814** | **0.8722** [0.8183, 0.9141] | **0.8519** [0.7765, 0.9046] | **0.9201** [0.8518, 0.9659] | **0.9108** [0.8255, 0.9642] |
+| **Bolivia Holdout** | **15** | **132** | **0.7803** [0.6739, 0.8909] | **0.7680** [0.6619, 0.8733] | **0.9403** [0.8725, 0.9833] | **0.9222** [0.8428, 0.9776] |
 
 ### 11-Event Leave-One-Event-Out Generalization Spread:
-Cross-event generalization varies widely across different flood geographies:
-- **Accuracy Spread**: [0.3445 (India), 0.6439 (Paraguay median), 0.8592 (Ghana)]
-- **PR-AUC Spread**: [0.4358 (Somalia), 0.8129 (Paraguay median), 0.9681 (Mekong)]
-- **F1 Spread**: [0.0000 (Somalia), 0.1861 (India median), 0.6061 (Mekong)]
+Cross-event generalization varies across different flood geographies:
+- **Accuracy Spread**: [0.7061 (Pakistan), 0.8621 (Paraguay median), 0.9688 (Mekong)]
+- **PR-AUC Spread**: [0.6494 (Pakistan), 0.9337 (USA median), 0.9857 (India)]
+- **F1 Spread**: [0.5698 (Pakistan), 0.7862 (Ghana median), 0.9704 (Mekong)]
 - **Weak Supervision Status**: Pretraining on weak-labelled Sen1Floods11 or MMFlood is marked as future work.
 
 ---

@@ -34,87 +34,87 @@
     }
   },
   "cnn_classifier": {
-    "model_file": "cnn_flood_classifier_phase3.keras",
+    "model_file": "cnn_v2_best.keras",
     "input_shape": [
-      224,
-      224
+      128,
+      128
     ],
-    "optimal_threshold": 0.05,
-    "temperature": 10.0,
+    "optimal_threshold": 0.6,
+    "temperature": 0.8723,
     "metrics_calibrated": {
       "train": {
-        "accuracy": 0.6136,
-        "precision": 0.9832,
-        "recall": 0.1149,
-        "f1": 0.2058,
-        "roc_auc": 0.784,
-        "pr_auc": 0.7611,
-        "brier_score": 0.2826,
+        "accuracy": 0.8579,
+        "precision": 0.9035,
+        "recall": 0.7544,
+        "f1": 0.8223,
+        "roc_auc": 0.9299,
+        "pr_auc": 0.9248,
+        "brier_score": 0.1019,
         "confusion_matrix": [
           [
-            1317,
-            2
+            1237,
+            82
           ],
           [
-            901,
-            117
+            250,
+            768
           ]
         ]
       },
       "val": {
-        "accuracy": 0.6172,
-        "precision": 1.0,
-        "recall": 0.1448,
-        "f1": 0.253,
-        "roc_auc": 0.8645,
-        "pr_auc": 0.8491,
-        "brier_score": 0.2781,
+        "accuracy": 0.8603,
+        "precision": 0.8971,
+        "recall": 0.7772,
+        "f1": 0.8328,
+        "roc_auc": 0.9273,
+        "pr_auc": 0.9223,
+        "brier_score": 0.1059,
         "confusion_matrix": [
           [
-            443,
-            0
+            411,
+            32
           ],
           [
-            307,
-            52
+            80,
+            279
           ]
         ]
       },
       "test": {
-        "accuracy": 0.6204,
-        "precision": 0.9697,
-        "recall": 0.1725,
-        "f1": 0.2929,
-        "roc_auc": 0.8388,
-        "pr_auc": 0.8357,
-        "brier_score": 0.2756,
+        "accuracy": 0.8722,
+        "precision": 0.9033,
+        "recall": 0.8059,
+        "f1": 0.8519,
+        "roc_auc": 0.9108,
+        "pr_auc": 0.9201,
+        "brier_score": 0.1068,
         "confusion_matrix": [
           [
-            441,
-            2
+            411,
+            32
           ],
           [
-            307,
-            64
+            72,
+            299
           ]
         ]
       },
       "bolivia": {
-        "accuracy": 0.5379,
-        "precision": 1.0,
-        "recall": 0.1757,
-        "f1": 0.2989,
-        "roc_auc": 0.8993,
-        "pr_auc": 0.9164,
-        "brier_score": 0.3288,
+        "accuracy": 0.7803,
+        "precision": 0.9412,
+        "recall": 0.6486,
+        "f1": 0.768,
+        "roc_auc": 0.9222,
+        "pr_auc": 0.9403,
+        "brier_score": 0.126,
         "confusion_matrix": [
           [
-            58,
-            0
+            55,
+            3
           ],
           [
-            61,
-            13
+            26,
+            48
           ]
         ]
       }
@@ -124,40 +124,40 @@
         "n_chips": 88,
         "n_patches": 814,
         "accuracy_ci_95": [
-          0.5358,
-          0.7059
+          0.8183,
+          0.9141
         ],
         "f1_ci_95": [
-          0.1662,
-          0.4086
+          0.7765,
+          0.9046
         ],
         "pr_auc_ci_95": [
-          0.7187,
-          0.9146
+          0.8518,
+          0.9659
         ],
         "roc_auc_ci_95": [
-          0.743,
-          0.911
+          0.8255,
+          0.9642
         ]
       },
       "bolivia": {
         "n_chips": 15,
         "n_patches": 132,
         "accuracy_ci_95": [
-          0.3801,
-          0.7001
+          0.6739,
+          0.8909
         ],
         "f1_ci_95": [
-          0.1132,
-          0.4167
+          0.6619,
+          0.8733
         ],
         "pr_auc_ci_95": [
-          0.7613,
-          0.9782
+          0.8725,
+          0.9833
         ],
         "roc_auc_ci_95": [
-          0.7936,
-          0.9683
+          0.8428,
+          0.9776
         ]
       }
     },
@@ -165,107 +165,107 @@
       "Bolivia": {
         "n_chips": 15,
         "n_patches": 132,
-        "accuracy": 0.5379,
-        "f1": 0.2989,
-        "pr_auc": 0.9164,
-        "roc_auc": 0.8993
+        "accuracy": 0.7803,
+        "f1": 0.768,
+        "pr_auc": 0.9403,
+        "roc_auc": 0.9222
       },
       "Ghana": {
         "n_chips": 46,
         "n_patches": 490,
-        "accuracy": 0.8592,
-        "f1": 0.1882,
-        "pr_auc": 0.7617,
-        "roc_auc": 0.9143
+        "accuracy": 0.9367,
+        "f1": 0.7862,
+        "pr_auc": 0.8724,
+        "roc_auc": 0.9776
       },
       "India": {
         "n_chips": 68,
         "n_patches": 627,
-        "accuracy": 0.3445,
-        "f1": 0.1861,
-        "pr_auc": 0.7954,
-        "roc_auc": 0.4825
+        "accuracy": 0.8628,
+        "f1": 0.8979,
+        "pr_auc": 0.9857,
+        "roc_auc": 0.9626
       },
       "Mekong": {
         "n_chips": 30,
         "n_patches": 353,
-        "accuracy": 0.7054,
-        "f1": 0.6061,
-        "pr_auc": 0.9681,
-        "roc_auc": 0.9427
+        "accuracy": 0.9688,
+        "f1": 0.9704,
+        "pr_auc": 0.9847,
+        "roc_auc": 0.9892
       },
       "Nigeria": {
         "n_chips": 18,
         "n_patches": 204,
-        "accuracy": 0.6765,
-        "f1": 0.4844,
-        "pr_auc": 0.945,
-        "roc_auc": 0.9328
+        "accuracy": 0.9069,
+        "f1": 0.8927,
+        "pr_auc": 0.9746,
+        "roc_auc": 0.9696
       },
       "Pakistan": {
         "n_chips": 28,
         "n_patches": 262,
-        "accuracy": 0.7595,
-        "f1": 0.137,
-        "pr_auc": 0.4947,
-        "roc_auc": 0.714
+        "accuracy": 0.7061,
+        "f1": 0.5698,
+        "pr_auc": 0.6494,
+        "roc_auc": 0.7914
       },
       "Paraguay": {
         "n_chips": 67,
         "n_patches": 747,
-        "accuracy": 0.6439,
-        "f1": 0.0699,
-        "pr_auc": 0.8129,
-        "roc_auc": 0.891
+        "accuracy": 0.8621,
+        "f1": 0.7813,
+        "pr_auc": 0.8817,
+        "roc_auc": 0.8903
       },
       "Somalia": {
         "n_chips": 26,
         "n_patches": 294,
-        "accuracy": 0.7177,
-        "f1": 0.0,
-        "pr_auc": 0.4358,
-        "roc_auc": 0.7352
+        "accuracy": 0.8435,
+        "f1": 0.6515,
+        "pr_auc": 0.8007,
+        "roc_auc": 0.888
       },
       "Spain": {
         "n_chips": 30,
         "n_patches": 259,
-        "accuracy": 0.5753,
-        "f1": 0.3529,
-        "pr_auc": 0.9577,
-        "roc_auc": 0.9521
+        "accuracy": 0.9228,
+        "f1": 0.9281,
+        "pr_auc": 0.9809,
+        "roc_auc": 0.9769
       },
       "Sri-Lanka": {
         "n_chips": 42,
         "n_patches": 395,
-        "accuracy": 0.557,
-        "f1": 0.0933,
-        "pr_auc": 0.6507,
-        "roc_auc": 0.5877
+        "accuracy": 0.7418,
+        "f1": 0.6458,
+        "pr_auc": 0.8124,
+        "roc_auc": 0.7984
       },
       "USA": {
         "n_chips": 62,
         "n_patches": 322,
-        "accuracy": 0.4658,
-        "f1": 0.1313,
-        "pr_auc": 0.9057,
-        "roc_auc": 0.8688
+        "accuracy": 0.8354,
+        "f1": 0.8515,
+        "pr_auc": 0.9337,
+        "roc_auc": 0.9046
       }
     },
     "event_spread_summary": {
       "accuracy_spread": {
-        "min": 0.3445,
-        "median": 0.6439,
-        "max": 0.8592
+        "min": 0.7061,
+        "median": 0.8621,
+        "max": 0.9688
       },
       "f1_spread": {
-        "min": 0.0,
-        "median": 0.1861,
-        "max": 0.6061
+        "min": 0.5698,
+        "median": 0.7862,
+        "max": 0.9704
       },
       "pr_auc_spread": {
-        "min": 0.4358,
-        "median": 0.8129,
-        "max": 0.9681
+        "min": 0.6494,
+        "median": 0.9337,
+        "max": 0.9857
       }
     }
   }
