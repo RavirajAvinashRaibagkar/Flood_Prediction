@@ -151,8 +151,9 @@ async def health_check():
         FEATURES = 0
         spec_hash = "unknown"
 
-    meta_file = Path(__file__).resolve().parent / ".." / "ml_training" / "data" / "processed_v4" / "feature_spec.json"
-    training_date = "2026-11-30"
+    base_dir = Path(__file__).resolve().parent
+    meta_file = base_dir / ".." / "ml_training" / "data" / "processed_v4" / "feature_spec.json"
+    training_date = "2026-12-01"
     if meta_file.exists():
         try:
             with open(meta_file) as f:
@@ -161,24 +162,70 @@ async def health_check():
         except Exception:
             pass
 
+    metrics_date = "2026-12-01"
+    pipeline_version = "v4_honest_ml_audited"
+    metrics_json_path = base_dir / ".." / "frontend" / "src" / "data" / "model_metrics.json"
+    if metrics_json_path.exists():
+        try:
+            with open(metrics_json_path) as f:
+                mm = json.load(f)
+                metrics_date = mm.get("updated_at", metrics_date)
+                pipeline_version = mm.get("pipeline_version", pipeline_version)
+        except Exception:
+            pass
+
     try:
         from services.prediction_service import prediction_service
+        gbm_loaded = prediction_service.gbm_model is not None
+        cnn_loaded = prediction_service.cnn_classifier is not None
+        risk_loaded = prediction_service.risk_model is not None
         model_status = {
-            "gbm_loaded": prediction_service.gbm_model is not None,
-            "cnn_loaded": prediction_service.cnn_classifier is not None,
-            "lstm_loaded": prediction_service.gbm_model is not None,  # backwards compatibility
+            "gbm_loaded": gbm_loaded,
+            "cnn_loaded": cnn_loaded,
+            "risk_loaded": risk_loaded,
+            "lstm_loaded": gbm_loaded,  # backwards compatibility
         }
     except Exception:
-        model_status = {"gbm_loaded": False, "cnn_loaded": False, "lstm_loaded": False}
+        gbm_loaded = False
+        cnn_loaded = False
+        risk_loaded = False
+        model_status = {"gbm_loaded": False, "cnn_loaded": False, "risk_loaded": False, "lstm_loaded": False}
+
+    loaded_models = [
+        {
+            "key": "gauge",
+            "name": "FloodGBM-v4 (XGBoost L1 + Split-Conformal + Isotonic Exceedance)",
+            "version": "v4",
+            "loaded": gbm_loaded,
+            "metric_date": metrics_date,
+        },
+        {
+            "key": "cnn",
+            "name": "FloodCNN-MobileNetV2-Transfer (cnn_v2_best.keras)",
+            "version": "v2-calibrated",
+            "loaded": cnn_loaded,
+            "metric_date": metrics_date,
+        },
+        {
+            "key": "risk_score",
+            "name": "Composite Flood Risk Model (Demo-Calibrated LGBM, Unvalidated)",
+            "version": "v4-demo-unvalidated",
+            "loaded": risk_loaded,
+            "metric_date": metrics_date,
+        },
+    ]
 
     return {
-        "status": "healthy" if (model_status["gbm_loaded"] and model_status["cnn_loaded"]) else "degraded",
+        "status": "healthy" if (gbm_loaded and cnn_loaded) else "degraded",
         "model_version": "v4",
+        "pipeline_version": pipeline_version,
+        "metric_date": metrics_date,
         "feature_spec_version": "v4_leak_free",
         "feature_count": FEATURES,
         "feature_spec_hash": spec_hash,
         "training_date": training_date,
         "features": FEATURE_NAMES,
+        "loaded_models": loaded_models,
         "models": {
             "gauge": "FloodGBM-v4 (XGBoost + LightGBM Quantiles)",
             "cnn": "FloodCNN-MobileNetV2-Transfer",

@@ -33,6 +33,10 @@ class TestBackendAPI:
         assert len(data["feature_spec_hash"]) > 0
         assert data["feature_count"] == 36
         assert "training_date" in data
+        assert "metric_date" in data
+        assert "loaded_models" in data and len(data["loaded_models"]) == 3
+        for m in data["loaded_models"]:
+            assert "name" in m and "version" in m and "metric_date" in m and "loaded" in m
         assert "antecedent_precipitation_index" in data["features"]
 
     def test_root_endpoint(self):
