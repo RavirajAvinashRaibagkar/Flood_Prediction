@@ -77,13 +77,43 @@ class PredictionService:
         Returns calibrated 0-100 risk score and level (LOW/MEDIUM/HIGH).
         """
         try:
-            weather = await fetch_open_meteo(lat, lng)
-            hydro = await fetch_river_levels(lat, lng)
-            elevation = await get_elevation(lat, lng)
+            missing_sources = []
+
+            try:
+                weather = await fetch_open_meteo(lat, lng)
+                if not isinstance(weather, dict) or (not weather.get("hourly") and not weather.get("current")):
+                    weather = {}
+                    missing_sources.append("weather")
+            except Exception as exc:
+                logger.warning("Weather API degraded fallback for (%s, %s): %s", lat, lng, exc)
+                weather = {}
+                missing_sources.append("weather")
+
+            try:
+                hydro = await fetch_river_levels(lat, lng)
+                if not isinstance(hydro, dict):
+                    hydro = {"available": False}
+            except Exception as exc:
+                logger.warning("Hydro API degraded fallback for (%s, %s): %s", lat, lng, exc)
+                hydro = {"available": False}
+
+            try:
+                elevation = await get_elevation(lat, lng)
+                if elevation is None:
+                    elevation = 0.0
+                    missing_sources.append("elevation")
+            except Exception as exc:
+                logger.warning("Elevation API degraded fallback for (%s, %s): %s", lat, lng, exc)
+                elevation = 0.0
+                missing_sources.append("elevation")
 
             # Normalize rainfall (0-1 scale, 50mm/hr = max)
-            rainfall_1h = weather.get("current", {}).get("rainfall_1h", 0)
-            rainfall_norm = float(np.clip(rainfall_1h / 50.0, 0.0, 1.0))
+            if "weather" not in missing_sources:
+                rainfall_1h = weather.get("current", {}).get("rainfall_1h", 0) or 0
+                rainfall_norm = float(np.clip(rainfall_1h / 50.0, 0.0, 1.0))
+            else:
+                rainfall_1h = None
+                rainfall_norm = float(self.risk_medians.get("rainfall_norm", 0.15))
 
             # Normalize river discharge (current / historical max)
             current_discharge = hydro.get("current_discharge")
@@ -98,9 +128,10 @@ class PredictionService:
                 river_norm = float(self.risk_medians.get("river_norm", 0.35))
                 river_comp = None
                 missing_hydro = True
+                missing_sources.append("hydro")
 
             # Elevation factor (low elevation = higher risk)
-            elevation_factor = float(np.clip(1.0 - min(elevation / 100.0, 1.0), 0.0, 1.0))
+            elevation_factor = float(np.clip(1.0 - min(float(elevation) / 100.0, 1.0), 0.0, 1.0))
 
             # CNN probability (use model if available, otherwise estimate from data)
             cnn_prob = float(np.clip(self._estimate_cnn_probability(weather, hydro), 0.0, 1.0))
@@ -121,10 +152,13 @@ class PredictionService:
                 score_100 = round(calibrated_prob * 100.0, 1)
                 model_name = "Heuristic-Fallback (Risk Model Unloaded)"
 
-            if missing_hydro:
-                confidence = "reduced (discharge unavailable; imputed with train median)"
-                interval_width_pct = 15.0
+            degraded = len(missing_sources) > 0
+            if degraded:
+                confidence_score = round(max(0.2, 1.0 - 0.3 * len(missing_sources)), 2)
+                confidence = f"reduced ({', '.join(missing_sources)} unavailable; degraded fallback)"
+                interval_width_pct = min(35.0, 5.0 + 10.0 * len(missing_sources))
             else:
+                confidence_score = 1.0
                 confidence = "full"
                 interval_width_pct = 5.0
 
@@ -139,6 +173,9 @@ class PredictionService:
                 "score": score_100,
                 "level": level,
                 "confidence": confidence,
+                "confidence_score": confidence_score,
+                "degraded": degraded,
+                "missing_sources": missing_sources,
                 "calibrated_probability": round(calibrated_prob, 4),
                 "status": "demo-calibrated on synthetic profiles - not validated against real events",
                 "is_validated": False,
