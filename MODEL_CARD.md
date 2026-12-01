@@ -140,7 +140,7 @@ Cross-event generalization varies across different flood geographies:
 ## 7. Composite Flood Risk Model Status
 
 - **Status**: Demo-calibrated on synthetic profiles — not validated against real events (**Badge: Unvalidated**).
-- **Reason**: The INDOFLOODS catalog is strictly event-only; no continuous non-event negative time-series data exists for Indian river gauges in open datasets.
+- **Why Real-Label Evaluation Is Not Feasible Here**: Building a real-label dataset of INDOFLOODS flood events plus same-gauge, same-season non-event negatives requires continuous daily rainfall and river discharge time-series on non-flood dates. The INDOFLOODS files (`floodevents_indofloods.csv`, `precipitation_variables_indofloods.csv`) are strictly **event-only** (only 10-day antecedent windows around recorded flood peaks exist), with no continuous daily non-event hydrographs or precipitation records. Until continuous daily gauge/weather series are ingested, the `"Unvalidated"` badge remains in the API and UI.
 - **Removed Claims**: Circular evaluation claims (e.g., Brier score 0.0099, AUC 0.9987, and "40.7% improvement" calculated on synthetic labels) have been completely removed from this project.
 
 ---
