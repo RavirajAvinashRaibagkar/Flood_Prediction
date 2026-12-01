@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: floodsentinel-backend
+    runtime: docker
+    dockerfilePath: ./flood_project/backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: CORS_ORIGINS
+        value: https://floodsentinel-ai.vercel.app,http://localhost:5173,http://localhost:3000
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: OMP_NUM_THREADS
+        value: "1"
