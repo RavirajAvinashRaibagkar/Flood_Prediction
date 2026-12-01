@@ -2,7 +2,7 @@
 Map API Routes — now with real data from OSM, OSRM, and infrastructure services.
 GET /api/map/flood-zones       — Real water body GeoJSON from Overpass
 GET /api/map/evacuation-route  — Real OSRM routing with flood overlap scoring
-GET /api/map/sensors           — Location-aware virtual sensors
+GET /api/map/sensors           — Physical gauge markers (none configured)
 GET /api/map/infrastructure    — Real hospitals/schools/shelters from OSM
 """
 
@@ -66,33 +66,12 @@ async def get_evacuation_route(
 
 
 @router.get("/sensors")
-async def get_sensors(
+def get_sensors(
     lat: float = Query(None, description="Latitude"),
     lng: float = Query(None, description="Longitude"),
 ):
-    """Return virtual sensors near a location."""
-    if lat is None or lng is None:
-        return []
-    # Generate virtual sensors around the location
-    offsets = [
-        (0.01, 0.01, "River Gauge North", "water_level"),
-        (-0.01, 0.02, "Bridge Sensor East", "water_level"),
-        (-0.02, -0.01, "Barrage Station South", "water_level"),
-        (0.02, -0.005, "Upstream Monitor", "rainfall"),
-        (-0.005, 0.015, "Drainage Sensor", "water_level"),
-        (0.015, -0.02, "Downstream Gauge", "rainfall"),
-    ]
-    sensors = []
-    for i, (dlat, dlng, name, stype) in enumerate(offsets, start=1):
-        sensors.append({
-            "id": i,
-            "name": name,
-            "lat": round(lat + dlat, 6),
-            "lng": round(lng + dlng, 6),
-            "type": stype,
-            "status": "active",
-        })
-    return sensors
+    """Return no markers until real station coordinates are configured."""
+    return []
 
 
 @router.get("/infrastructure")

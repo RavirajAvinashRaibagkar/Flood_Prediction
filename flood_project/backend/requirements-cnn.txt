@@ -1,0 +1,2 @@
+# Optional CNN runtime. The backend remains functional without TensorFlow.
+tensorflow==2.21.0

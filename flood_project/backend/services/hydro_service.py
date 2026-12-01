@@ -47,16 +47,12 @@ FLOOD_API_URL = "https://flood-api.open-meteo.com/v1/flood"
     retry=retry_if_exception_type((httpx.HTTPError, httpx.TimeoutException)),
     reraise=True,
 )
-async def fetch_river_levels(lat: float, lng: float) -> dict:
+async def _request_river_levels(lat: float, lng: float) -> dict:
     """
     Fetch river discharge data from Open-Meteo Flood API.
     Returns current discharge, 7-day stats, distinct discharge/stage thresholds,
     trend, and band percentiles (p25/p75).
     """
-    cached = _get_cached(lat, lng)
-    if cached and cached.get("available"):
-        return cached
-
     params = {
         "latitude": lat,
         "longitude": lng,
@@ -65,24 +61,29 @@ async def fetch_river_levels(lat: float, lng: float) -> dict:
         "forecast_days": 3,
     }
 
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        resp = await client.get(FLOOD_API_URL, params=params)
+        resp.raise_for_status()
+        data = resp.json()
+    result = _parse_river_response(data, lat, lng)
+    if result.get("available"):
+        _set_cached(lat, lng, result)
+    logger.info("Fetched river discharge for (%s, %s)", lat, lng)
+    return result
+
+
+async def fetch_river_levels(lat: float, lng: float) -> dict:
+    cached = _get_cached(lat, lng)
+    if cached and cached.get("available"):
+        return cached
     try:
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            resp = await client.get(FLOOD_API_URL, params=params)
-            resp.raise_for_status()
-            data = resp.json()
-
-        result = _parse_river_response(data, lat, lng)
-        if result.get("available"):
-            _set_cached(lat, lng, result)
-        logger.info(f"Fetched river discharge for ({lat}, {lng})")
-        return result
-
+        return await _request_river_levels(lat, lng)
     except Exception as e:
-        logger.error(f"Flood API fetch failed for ({lat}, {lng}): {e}")
-        cached = _get_cached(lat, lng)
-        if cached:
+        logger.error("Flood API fetch failed for (%s, %s): %s", lat, lng, e)
+        entry = _cache.get(_cache_key(lat, lng))
+        if entry:
             logger.warning("Returning stale hydro cache after API failure")
-            return cached
+            return {**entry["data"], "stale": True}
 
         gauge_id = None
         distance_km = None

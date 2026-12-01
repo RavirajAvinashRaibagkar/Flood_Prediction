@@ -11,8 +11,8 @@ const SEVERITY_COLORS = {
 export default function BottomDataStream({ liveAlerts = [], className = '' }) {
   const [events, setEvents] = useState([
     { id: 4, time: '12:36 PM', msg: 'Evacuation route A3 recalculated', severity: 'low' },
-    { id: 3, time: '12:35 PM', msg: 'CNN & LSTM fusion: flood probability elevated to 67%', severity: 'high' },
-    { id: 2, time: '12:34 PM', msg: 'Sensor WS_12 water level increased to 3.8m', severity: 'medium' },
+    { id: 3, time: '12:35 PM', msg: 'Risk score updated from rainfall, soil and river signals', severity: 'high' },
+    { id: 2, time: '12:34 PM', msg: 'No physical sensor station is configured in this region', severity: 'medium' },
     { id: 1, time: '12:32 PM', msg: 'Abnormal rainfall spike in grid sector 4B', severity: 'critical' },
   ])
 

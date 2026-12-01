@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { getRiskScore, getWeatherHistory, getSensorLevels } from '../services/api'
 
 // ─── Hook ──────────────────────────────────────────────────
@@ -15,19 +15,24 @@ export default function useFloodData(lat = 28.6139, lng = 77.209, refreshInterva
         dangerThresholdDischarge: null,
     })
     const [rainfallLastFetched, setRainfallLastFetched] = useState(null)
+    const fetchRequestId = useRef(0)
 
     const fetchData = useCallback(async () => {
+        const requestId = ++fetchRequestId.current
         try {
             // Fetch risk score from backend
             const riskRes = await getRiskScore(lat, lng)
+            if (requestId !== fetchRequestId.current) return
             if (riskRes.data) setRiskScore(riskRes.data)
         } catch {
+            if (requestId !== fetchRequestId.current) return
             setRiskScore({ score: null, level: 'UNAVAILABLE', error: 'Risk service is unavailable.' })
         }
 
         try {
             // Fetch real weather history for rainfall chart (past 72h)
             const weatherRes = await getWeatherHistory(lat, lng, 72)
+            if (requestId !== fetchRequestId.current) return
             const hourly = weatherRes.data?.data || []
             if (hourly.length > 0) {
                 const chartData = hourly.map(h => ({
@@ -43,6 +48,7 @@ export default function useFloodData(lat = 28.6139, lng = 77.209, refreshInterva
                 setSourceStatus(prev => ({ ...prev, rainfall: 'empty' }))
             }
         } catch {
+            if (requestId !== fetchRequestId.current) return
             setRainfallData([])
             setSourceStatus(prev => ({ ...prev, rainfall: 'error' }))
         }
@@ -50,6 +56,7 @@ export default function useFloodData(lat = 28.6139, lng = 77.209, refreshInterva
         try {
             // Fetch real river discharge from GloFAS model
             const hydroRes = await getSensorLevels(lat, lng)
+            if (requestId !== fetchRequestId.current) return
             const data = hydroRes.data
             const isAvail = data && data.available !== false
             const daily = data?.daily || []
@@ -88,6 +95,7 @@ export default function useFloodData(lat = 28.6139, lng = 77.209, refreshInterva
                 }))
             }
         } catch {
+            if (requestId !== fetchRequestId.current) return
             setWaterLevelData([])
             setSourceStatus(prev => ({ ...prev, discharge: 'error' }))
         }
@@ -100,24 +108,36 @@ export default function useFloodData(lat = 28.6139, lng = 77.209, refreshInterva
         const interval = setInterval(fetchData, refreshInterval)
         
         // ─── WebSocket Integration (alerts only) ───
-        const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api'
-        const wsBase = apiBase.replace(/^http/, 'ws').replace(/\/api\/?$/, '')
-        const alertWS = new WebSocket(`${wsBase}/ws/alerts`)
-
-        alertWS.onmessage = (event) => {
-            try {
-                const newAlert = JSON.parse(event.data)
-                setAlerts(prev => [newAlert, ...prev.slice(0, 19)])
-            } catch {
-                // Ignore parse errors
+        const apiBase = import.meta.env.VITE_API_BASE_URL || '/api'
+        const wsBase = apiBase.startsWith('/')
+            ? `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}`
+            : apiBase.replace(/^http/, 'ws').replace(/\/api\/?$/, '')
+        let socket, reconnectTimer, reconnectDelay = 1000, active = true
+        const connectAlerts = () => {
+            const query = new URLSearchParams({ lat: String(lat), lng: String(lng) })
+            socket = new WebSocket(`${wsBase}/ws/alerts?${query}`)
+            socket.onopen = () => { reconnectDelay = 1000 }
+            socket.onmessage = (event) => {
+                try {
+                    const newAlert = JSON.parse(event.data)
+                    setAlerts(prev => [newAlert, ...prev.slice(0, 19)])
+                } catch { /* Ignore malformed alert messages. */ }
+            }
+            socket.onclose = () => {
+                if (!active) return
+                reconnectTimer = setTimeout(connectAlerts, reconnectDelay)
+                reconnectDelay = Math.min(reconnectDelay * 2, 30000)
             }
         }
+        connectAlerts()
 
         return () => {
             clearInterval(interval)
-            alertWS.close()
+            active = false
+            clearTimeout(reconnectTimer)
+            socket?.close()
         }
-    }, [fetchData, refreshInterval])
+    }, [fetchData, refreshInterval, lat, lng])
 
     return {
         riskScore,

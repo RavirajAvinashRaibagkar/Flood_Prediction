@@ -12,7 +12,8 @@ def test_no_leaky_feature_names():
     """Fail if any feature name contains peak, excess, or discharge unless allow-listed as lagged."""
     import json
     spec_path = PROC / "feature_spec.json"
-    assert spec_path.exists(), f"Feature spec missing at {spec_path}"
+    if not spec_path.exists():
+        pytest.skip(f"Gitignored processed feature spec is missing: {spec_path}")
     with open(spec_path) as f:
         spec = json.load(f)
     features = spec["features"]
@@ -32,7 +33,8 @@ def test_within_gauge_correlation():
     fail if median absolute within-gauge correlation exceeds 0.8.
     """
     csv_path = PROC / "events_tabular_v4.csv"
-    assert csv_path.exists(), f"Processed data missing at {csv_path}"
+    if not csv_path.exists():
+        pytest.skip(f"Gitignored processed event data is missing: {csv_path}")
     df = pd.read_csv(csv_path)
 
     import json

@@ -6,7 +6,7 @@ Free, no API key needed. Global coverage.
 import httpx
 import time
 import logging
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 
 logger = logging.getLogger(__name__)
@@ -42,16 +42,12 @@ OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
     retry=retry_if_exception_type((httpx.HTTPError, httpx.TimeoutException)),
     reraise=True,
 )
-async def fetch_open_meteo(lat: float, lng: float) -> dict:
+async def _request_open_meteo(lat: float, lng: float) -> dict:
     """
     Fetch comprehensive weather data from Open-Meteo.
     Returns hourly and daily data for past 7 days + 3 day forecast.
     Cached for 10 minutes per ~1km grid cell.
     """
-    cached = _get_cached(lat, lng)
-    if cached:
-        return cached
-
     params = {
         "latitude": lat,
         "longitude": lng,
@@ -68,26 +64,33 @@ async def fetch_open_meteo(lat: float, lng: float) -> dict:
         "timezone": "auto",
     }
 
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        resp = await client.get(OPEN_METEO_URL, params=params)
+        resp.raise_for_status()
+        data = resp.json()
+    result = _parse_weather_response(data)
+    _set_cached(lat, lng, result)
+    logger.info("Fetched Open-Meteo weather for (%s, %s)", lat, lng)
+    return result
+
+
+async def fetch_open_meteo(lat: float, lng: float) -> dict:
+    cached = _get_cached(lat, lng)
+    if cached:
+        return cached
     try:
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            resp = await client.get(OPEN_METEO_URL, params=params)
-            resp.raise_for_status()
-            data = resp.json()
-
-        # Parse into a clean structure
-        result = _parse_weather_response(data)
-        _set_cached(lat, lng, result)
-        logger.info(f"Fetched Open-Meteo weather for ({lat}, {lng})")
-        return result
-
-    except Exception as e:
-        logger.error(f"Open-Meteo fetch failed for ({lat}, {lng}): {e}")
-        # Return last cached value if available (any precision)
-        cached = _get_cached(lat, lng)
-        if cached:
-            logger.warning("Returning stale cache after API failure")
-            return cached
+        return await _request_open_meteo(lat, lng)
+    except Exception as exc:
+        stale = get_stale_weather_cache(lat, lng)
+        if stale:
+            logger.warning("Returning stale weather cache after API failure: %s", exc)
+            return stale
         raise
+
+
+def get_stale_weather_cache(lat: float, lng: float):
+    entry = _cache.get(_cache_key(lat, lng))
+    return {**entry["data"], "stale": True} if entry else None
 
 
 def _parse_weather_response(data: dict) -> dict:
@@ -116,8 +119,17 @@ def _parse_weather_response(data: dict) -> dict:
             "windspeed": windspeed[i] if i < len(windspeed) else None,
         })
 
-    # Current snapshot (latest hour with data)
-    now_idx = min(len(hourly_records) - 1, 7 * 24)  # 7 past days = index ~168
+    # Hourly timestamps are local wall time when timezone=auto. Convert UTC now
+    # using the offset returned by Open-Meteo, then locate the matching hour.
+    offset = int(data.get("utc_offset_seconds", 0) or 0)
+    local_now = datetime.now(timezone.utc) + timedelta(seconds=offset)
+    first_hour = None
+    if times:
+        try:
+            first_hour = datetime.fromisoformat(times[0])
+        except (TypeError, ValueError):
+            pass
+    now_idx = min(len(hourly_records) - 1, max(0, int((local_now.replace(minute=0, second=0, microsecond=0, tzinfo=None) - first_hour).total_seconds() // 3600))) if hourly_records and first_hour else max(0, len(hourly_records) - 1)
     current = hourly_records[now_idx] if hourly_records else {}
 
     # Rainfall over last 1h, 6h, 24h
@@ -129,6 +141,8 @@ def _parse_weather_response(data: dict) -> dict:
         "lat": data.get("latitude"),
         "lng": data.get("longitude"),
         "timezone": data.get("timezone"),
+        "utc_offset_seconds": offset,
+        "now_idx": now_idx,
         "current": {
             **current,
             "rainfall_1h": rainfall_1h,
@@ -141,5 +155,5 @@ def _parse_weather_response(data: dict) -> dict:
             "precipitation_sum": daily.get("precipitation_sum", []),
             "rain_sum": daily.get("rain_sum", []),
         },
-        "fetched_at": datetime.utcnow().isoformat(),
+        "fetched_at": datetime.now(timezone.utc).isoformat(),
     }

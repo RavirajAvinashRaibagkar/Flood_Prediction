@@ -10,7 +10,6 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 from typing import Optional
 from datetime import datetime
-import random
 
 from services.hydro_service import fetch_river_levels
 
@@ -39,16 +38,11 @@ async def get_sensor_levels(
 
 
 @router.get("/")
-async def list_sensors(
+def list_sensors(
     lat: float = Query(None, description="Latitude"),
     lng: float = Query(None, description="Longitude"),
 ):
-    """List sensors near a location. Returns virtual sensors if lat/lng provided."""
-    if lat is not None and lng is not None:
-        # Generate virtual sensors around the given location
-        sensors = _generate_virtual_sensors(lat, lng)
-        return sensors
-    # Fallback
+    """Return only configured physical sensor observations; no station registry is connected."""
     return []
 
 
@@ -66,28 +60,5 @@ async def ingest_reading(reading: SensorReading):
         "sensor_id": reading.sensor_id,
         "water_level": reading.water_level,
         "rainfall": reading.rainfall,
-        "timestamp": reading.timestamp or datetime.utcnow().isoformat(),
+        "timestamp": reading.timestamp or datetime.now(timezone.utc).isoformat(),
     }
-
-
-def _generate_virtual_sensors(lat: float, lng: float):
-    """Generate virtual sensors around a location based on common river offsets."""
-    offsets = [
-        (0.01, 0.01, "River Gauge North"),
-        (-0.01, 0.02, "Bridge Sensor East"),
-        (-0.02, -0.01, "Barrage Station South"),
-        (0.02, -0.005, "Upstream Monitor"),
-        (-0.005, 0.015, "Drainage Sensor"),
-        (0.015, -0.02, "Downstream Gauge"),
-    ]
-    sensors = []
-    for i, (dlat, dlng, name) in enumerate(offsets, start=1):
-        sensors.append({
-            "id": i,
-            "name": name,
-            "lat": round(lat + dlat, 6),
-            "lng": round(lng + dlng, 6),
-            "type": "water_level" if i % 3 != 0 else "rainfall",
-            "status": "active",
-        })
-    return sensors

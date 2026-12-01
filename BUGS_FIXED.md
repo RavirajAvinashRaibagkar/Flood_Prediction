@@ -153,3 +153,16 @@
 | **Evidence** | `hydro_service.py:139-142` set `danger_threshold = indofloods_threshold` (metres) or `max_7day * 1.3` (m³/s). `useFloodData.js:43-44` set `upper = d.discharge * 1.15`. `sensor_routes.py:64` generated `random.random()`. |
 | **Fix** | (1) `hydro_service.py` separates `danger_threshold_discharge` (1.3× 7-day max discharge, m³/s) and `danger_level_m` (CWC gauge stage, m) with distinct `danger_source`. (2) On failure or empty data, returns `available: false`, `current_discharge: null`, `trend: 'unknown'`, `daily: []`, and error detail; consumers skip terms or lower confidence rather than treating as safe. (3) `sensor_broadcaster` and `/ws/sensors` channel removed. (4) `GET /api/sensors/{id}` returns HTTP 501 ("No sensor history source configured"). (5) `useFloodData.js` uses real backend GloFAS ensemble percentiles (`p25`/`p75`) when present, else omits band. (6) `WaterLevelChart.jsx` renamed to "River Discharge (modelled)" with source footer. `RainfallChart.jsx` computes 24h rolling accumulation with official IMD thresholds (64.5 heavy, 115.6 very heavy, 204.5 extremely heavy mm/24h) and 5-minute LIVE badge check. |
 | **Test** | `ml_training/tests/test_backend_endpoints.py::TestHydroService::test_hydro_service_failure_returns_available_false`, `test_thresholds_never_swapped`, `test_sensor_history_endpoint_returns_501`. Verified with `pytest ml_training/tests -v` (34 passing). |
+
+## 2026-12-01 — FloodSentinel reliability fixes
+- Weather index 168 was incorrectly treated as “now”; weather endpoints now use `now_idx` computed from local time and UTC offset.
+- Weather/hydro cache fallback and retry behavior no longer drops expired cache data or swallows the request exception before retry.
+- GBM inference used a reversed rainfall-day mapping and omitted engineered features; training and inference now call the same v4 derivation helper, and API responses report imputation.
+- Elevation lookup no longer fabricates sea-level elevation on failure; risk score output marks the risk/elevation approach heuristic and unvalidated.
+- Risk output and UI no longer present the rainfall/soil/surge heuristic as a CNN. RGB images no longer get a fabricated NDWI water fraction and include a training-domain warning.
+- Removed virtual active sensor station generators from `/api/sensors/` and `/api/map/sensors`.
+- Per-region alert channels use active frontend regions; alert deduplication keys include region, rule, and severity.
+- OSM multipolygon holes, radius-aware caching, 2-node ways, feature cap and simplification were fixed; route distance saturation and constant regional risk ranking were removed.
+- Frontend defaults to same-origin API and WebSocket proxying, uses Pune as fallback, guards stale region fetches, reconnects alert WebSockets, and shows degraded/stale/imputed state.
+- Added regression tests for weather-hour selection, rainfall ordering, stale weather cache, OSM geometry, and route overlap ranking.
+- Remaining external checkpoint publication is pending a GitHub Release/Git LFS destination and credentials. CNN retraining completed on real data with seed 42; validation-only calibration is recorded. No across-seed CI is claimed.

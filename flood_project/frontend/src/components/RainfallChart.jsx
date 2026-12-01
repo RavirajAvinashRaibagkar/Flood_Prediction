@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import { AreaChart, Area, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine, ReferenceDot } from 'recharts'
 
 export default function RainfallChart({ data = [], status = 'ok', lastFetched = null }) {
@@ -17,18 +17,22 @@ export default function RainfallChart({ data = [], status = 'ok', lastFetched = 
     })
   }, [data])
 
-  const { peakHourly, peakRolling, maxVal } = useMemo(() => {
-    let peakHourly = 0, peakRolling = 0
+  const maxVal = useMemo(() => {
+    let peakRolling = 0
     chartData.forEach((d) => {
-      if ((d.rainfall || 0) > peakHourly) peakHourly = d.rainfall
       if ((d.rolling24h || 0) > peakRolling) peakRolling = d.rolling24h
     })
-    const maxVal = Math.max(peakRolling * 1.15, 75.0)
-    return { peakHourly, peakRolling, maxVal }
+    return Math.max(peakRolling * 1.15, 75.0)
   }, [chartData])
 
   const current = chartData.length > 0 ? chartData[chartData.length - 1] : null
-  const isLive = Boolean(lastFetched && (Date.now() - lastFetched) < 5 * 60 * 1000)
+  const [isLive, setIsLive] = useState(false)
+  useEffect(() => {
+    const update = () => setIsLive(Boolean(lastFetched && Date.now() - lastFetched < 5 * 60 * 1000))
+    update()
+    const timer = setInterval(update, 30000)
+    return () => clearInterval(timer)
+  }, [lastFetched])
   const isUnavailable = status === 'error' || status === 'empty' || chartData.length === 0
 
   if (isUnavailable) {

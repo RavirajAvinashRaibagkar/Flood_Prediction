@@ -1,7 +1,7 @@
 """
 CNN Flood Classifier Model -- Anti-Overfitting Edition
 =======================================================
-Input : 128x128x3 RGB satellite image (reduced from 224 for regularization)
+Input : 128x128x3 float RGB values in 0-255; preprocessing is inside the model.
 Output: flood_probability (float 0-1)
 
 Architecture choices (research-backed, 2024):
@@ -193,10 +193,10 @@ _OPTIMAL_THRESHOLD = 0.5900
 
 def predict_flood_probability(image_array: np.ndarray, model=None) -> dict:
     """
-    Run flood classification on a preprocessed image with temperature scaling.
+    Run flood classification on raw 0-255 RGB values with temperature scaling.
 
     Args:
-        image_array : np.ndarray of shape (H, W, 3) or (1, H, W, 3)
+        image_array : np.ndarray of shape (H, W, 3) or (1, H, W, 3), float in 0-255 range
         model       : trained Keras model (optional)
 
     Returns:

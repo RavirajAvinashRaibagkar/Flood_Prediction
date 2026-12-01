@@ -37,6 +37,8 @@ export default function AIModels() {
                 dangerLevel: data.danger_level_m,
                 pExceed: data.p_exceed_danger ?? data.predictions?.[0]?.p_exceed_danger,
                 confidenceInterval: data.confidence_interval_80,
+                featuresImputed: data.features_imputed || [],
+                lowConfidence: Boolean(data.low_confidence),
                 model: data.model,
                 presentation: data.presentation || "danger-level baseline + calibrated uncertainty",
             })
@@ -80,7 +82,7 @@ export default function AIModels() {
     const { gbm_gauge, cnn_classifier, learned_risk_score } = modelMetrics.active_models
 
     return (
-        <div className="p-4 sm:p-6 lg:p-8 space-y-6">
+        <div className="h-screen overflow-y-auto overflow-x-hidden overscroll-contain p-4 sm:p-6 lg:p-8 space-y-6">
             {/* Header */}
             <div>
                 <h1 className="text-2xl font-bold gradient-text">AI Model Visualization & Audit</h1>
@@ -176,12 +178,15 @@ export default function AIModels() {
                         )}
 
                         {gbmMetadata && (
+                            <>
+                            {gbmMetadata.featuresImputed.length > 0 && <p className="text-amber-300 text-xs mb-2">{gbmMetadata.lowConfidence ? 'Low confidence' : 'Imputed inputs'}: {gbmMetadata.featuresImputed.length} features ({gbmMetadata.featuresImputed.join(', ')}).</p>}
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
                                 <ResultCard label="Predicted Peak" value={`${gbmMetadata.predictedLevel} m`} color="#06b6d4" />
                                 <ResultCard label="Danger Level" value={`${gbmMetadata.dangerLevel} m`} color="#f59e0b" />
                                 <ResultCard label="P(Exceed Danger)" value={`${(gbmMetadata.pExceed * 100).toFixed(1)}%`} color={gbmMetadata.pExceed > 0.5 ? '#ef4444' : '#22c55e'} />
                                 <ResultCard label="Conformal 80% Interval" value={`${gbmMetadata.confidenceInterval?.[0]} - ${gbmMetadata.confidenceInterval?.[1]} m`} color="#8b5cf6" />
                             </div>
+                            </>
                         )}
 
                         <div className="h-72">
@@ -228,27 +233,19 @@ export default function AIModels() {
                         {/* Satellite Model Details Card */}
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <div className="glass-card p-4 rounded-xl border border-white/5">
-                                <div className="text-xs text-slate-400 uppercase font-medium">Test PR-AUC (Chip 95% CI)</div>
-                                <div className="text-xl font-bold font-mono text-cyan-400 mt-1">{cnn_classifier.metrics.test.pr_auc.toFixed(3)}</div>
-                                <div className="text-[11px] text-slate-500 mt-0.5">
-                                    [{cnn_classifier.chip_bootstrap_ci_95.test.pr_auc_ci_95[0]} - {cnn_classifier.chip_bootstrap_ci_95.test.pr_auc_ci_95[1]}] (88 chips)
-                                </div>
+                                <div className="text-xs text-slate-400 uppercase font-medium">Validation PR-AUC</div>
+                                <div className="text-xl font-bold font-mono text-cyan-400 mt-1">{cnn_classifier.metrics.val.pr_auc.toFixed(3)}</div>
+                                <div className="text-[11px] text-slate-500 mt-0.5">Threshold selected on validation data</div>
                             </div>
                             <div className="glass-card p-4 rounded-xl border border-white/5">
-                                <div className="text-xs text-slate-400 uppercase font-medium">Bolivia Holdout (15 Chips)</div>
+                                <div className="text-xs text-slate-400 uppercase font-medium">Bolivia Holdout · 132 patches</div>
                                 <div className="text-xl font-bold font-mono text-purple-400 mt-1">{cnn_classifier.metrics.bolivia_holdout.pr_auc.toFixed(3)}</div>
-                                <div className="text-[11px] text-slate-500 mt-0.5">
-                                    [{cnn_classifier.chip_bootstrap_ci_95.bolivia.pr_auc_ci_95[0]} - {cnn_classifier.chip_bootstrap_ci_95.bolivia.pr_auc_ci_95[1]}] (132 patches)
-                                </div>
+                                <div className="text-[11px] text-slate-500 mt-0.5">F1 {cnn_classifier.metrics.bolivia_holdout.f1.toFixed(3)} at threshold 0.5</div>
                             </div>
                             <div className="glass-card p-4 rounded-xl border border-white/5">
-                                <div className="text-xs text-slate-400 uppercase font-medium">11-Event Generalization Spread</div>
-                                <div className="text-xl font-bold font-mono text-emerald-400 mt-1">
-                                    {cnn_classifier.event_spread_summary.pr_auc_spread.min.toFixed(2)} - {cnn_classifier.event_spread_summary.pr_auc_spread.max.toFixed(2)}
-                                </div>
-                                <div className="text-[11px] text-slate-500 mt-0.5">
-                                    Median PR-AUC: {cnn_classifier.event_spread_summary.pr_auc_spread.median.toFixed(3)} across 11 flood events
-                                </div>
+                                <div className="text-xs text-slate-400 uppercase font-medium">Evaluation basis</div>
+                                <div className="text-xl font-bold font-mono text-emerald-400 mt-1">1 seed</div>
+                                <div className="text-[11px] text-slate-500 mt-0.5">No across-seed confidence interval available</div>
                             </div>
                         </div>
 
@@ -284,11 +281,9 @@ export default function AIModels() {
                                         <ResultCard label="Model Confidence"
                                             value={`${(classifierResult.confidence * 100).toFixed(1)}%`}
                                             color="#3b82f6" />
-                                        <ResultCard label="Water Pixel Fraction"
-                                            value={`${(classifierResult.water_area_fraction * 100).toFixed(1)}%`}
-                                            color="#8b5cf6" />
+                                        <p className="text-xs text-amber-300">{classifierResult.domain_warning}</p>
                                         <div className="text-[11px] text-slate-500 mt-2">
-                                            Model: {classifierResult.model} | Temp: {classifierResult.temperature || cnn_classifier.temperature} | Threshold: {classifierResult.optimal_threshold || cnn_classifier.optimal_threshold}
+                                            Model: {classifierResult.model} | Temp: {classifierResult.temperature ?? cnn_classifier.temperature} | Threshold: {classifierResult.optimal_threshold ?? cnn_classifier.optimal_threshold}
                                         </div>
                                     </>
                                 ) : (
@@ -339,7 +334,7 @@ export default function AIModels() {
                                     <li><code>rainfall_norm</code>: Cumulative precipitation normalized by historical seasonal range</li>
                                     <li><code>river_norm</code>: Gauge level relative to station warning and danger thresholds</li>
                                     <li><code>elevation_factor</code>: Catchment slope and elevation vulnerability</li>
-                                    <li><code>cnn_prob</code>: Satellite flood detection confidence (where imagery is available)</li>
+                                    <li><code>rainfall_soil_surge_heuristic</code>: Rainfall, soil moisture, and river-surge heuristic. This is not a CNN output.</li>
                                 </ul>
                             </div>
                             <div className="glass-card p-5 rounded-xl border border-white/5 space-y-3">

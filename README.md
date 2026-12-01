@@ -130,6 +130,8 @@ curl http://localhost:8000/health
 docker compose down
 ```
 
+For direct browser-to-backend development, set `CORS_ORIGINS` to the exact frontend origins. The defaults include both `http://localhost:5173` and `http://127.0.0.1:5173`; restart the backend after changing this setting.
+
 ### Documentation Index
 
 | Document | Location | Purpose |

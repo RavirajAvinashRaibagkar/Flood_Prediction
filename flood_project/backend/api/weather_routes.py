@@ -16,7 +16,7 @@ async def get_current_weather(
     """Get current weather snapshot for a location."""
     try:
         data = await fetch_open_meteo(lat, lng)
-        return data["current"]
+        return {**data["current"], "stale": data.get("stale", False), "now_idx": data.get("now_idx")}
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Weather API unavailable: {str(e)}")
 
@@ -31,13 +31,13 @@ async def get_weather_history(
     try:
         data = await fetch_open_meteo(lat, lng)
         hourly = data.get("hourly", [])
-        # Past data starts at index 0, current ~= index 7*24
-        now_idx = min(len(hourly) - 1, 7 * 24)
+        now_idx = data.get("now_idx", max(0, len(hourly) - 1))
         start_idx = max(0, now_idx - hours)
         return {
             "lat": data["lat"],
             "lng": data["lng"],
             "hours_requested": hours,
+            "stale": data.get("stale", False),
             "data": hourly[start_idx:now_idx + 1],
         }
     except Exception as e:
@@ -49,17 +49,17 @@ async def get_weather_forecast(
     lat: float = Query(..., description="Latitude"),
     lng: float = Query(..., description="Longitude"),
 ):
-    """Get next 72h hourly forecast — used as LSTM input."""
+    """Get the hourly forecast following the current local hour."""
     try:
         data = await fetch_open_meteo(lat, lng)
         hourly = data.get("hourly", [])
-        # Forecast data starts after past days
-        now_idx = min(len(hourly) - 1, 7 * 24)
-        forecast = hourly[now_idx:]
+        now_idx = data.get("now_idx", max(0, len(hourly) - 1))
+        forecast = hourly[now_idx + 1:]
         return {
             "lat": data["lat"],
             "lng": data["lng"],
             "forecast_hours": len(forecast),
+            "stale": data.get("stale", False),
             "data": forecast,
         }
     except Exception as e:

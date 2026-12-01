@@ -18,6 +18,7 @@
 | **Continuous Target** | Residual $y = \text{Peak Flood Level} - \text{Danger Level}$ (metres) |
 | **Binary Target** | Danger exceedance $y > 0$ (Peak Level > Danger Level) |
 | **Core Architecture** | Tuned XGBoost (L1 objective) + Gauge-Grouped Split-Conformal Interval ($\pm 2.516\text{ m}$) + Isotonic-Calibrated XGBoost Classifier |
+| **Scope** | Gauge-specific historical event model; it is not a general location or city-level flood model. |
 | **Primary Baseline** | **Predict 0** ($y = 0$, predicting station crests at danger level; Test MAE 2.77 m, MedAE 0.75 m) |
 | **Training Data** | INDOFLOODS (Zenodo 14584655) + IFI-Impacts (Zenodo 16994648) (4,451 events across 155 gauges) |
 | **Validation Strategy** | 5-fold × 3-repeat GroupKFold by GaugeID (primary), temporal holdout (<=2017 vs 2018+), untouched held-out gauge test set |
@@ -88,6 +89,9 @@ On unseen river gauges, tuned machine learning models (XGBoost Test MAE **2.68 m
 
 ## 5. Where the Model Actually Has Skill
 
+### Operational Risk Score Limitation
+The regional risk score is a heuristic, unvalidated estimate. Its `rainfall_soil_surge_heuristic` component combines rainfall, soil moisture, and river surge; it is not a CNN prediction. The shipped risk model has not been validated against real flood outcomes and its elevation input is a fallback value, so do not interpret it as calibrated terrain risk.
+
 ### Danger-Exceedance Risk Classification & Ranking:
 While stage prediction on unseen gauges is dominated by channel geometry, classifying and ranking whether a gauge will **exceed its danger level** ($y > 0$) possesses genuine predictive skill:
 - **Test Base Rate (No-Skill Baseline)**: **0.3206 (32.06%)**
@@ -112,31 +116,18 @@ Nominal 80% quantiles produced 92% coverage with uncalibrated width (~9.8 m). Sp
 
 ## 6. Satellite Imagery Classifier (MobileNetV2 Transfer)
 
-### Split Hygiene & Dataset
-- **Data**: Sen1Floods11 HandLabeled Sentinel-1 SAR imagery (4,085 patches across 446 chips).
-- **Split Strategy**: Grouped strictly by source chip. Train (252 chips), Val (89 chips), Test (88 chips), and Bolivia Holdout (15 chips). Zero chip overlap.
-- **Calibration**: Temperature scaling ($T = 0.8723$), optimal decision threshold $\tau = 0.6000$ fitted on calibrated validation probabilities.
-- **Bootstrap 95% CIs**: Resampled over **chips** (clusters), not individual patches.
-- **Consistency Audit**: Previous discrepancy (Test PR-AUC `0.8357` vs `0.9201`, Bolivia Acc `53.79%` vs `78.03%`) was caused by `eval_cnn_audit.py` evaluating the legacy `cnn_flood_classifier_phase3.keras` checkpoint (224×224, `T=10.0`, `th=0.05`) instead of the production `cnn_v2_best.keras` checkpoint (128×128). Note also that `flood_test_data.csv` lists 90 chips, of which 88 have extracted PNG patches (`Ghana_83483` and `USA_527077` have 0 patches). `eval_cnn_audit.py` and `cnn_audit_report.json` are now the single source of truth; `cnn_clean_benchmark.json` has been archived.
+### CNN-v2 Satellite Patch Classifier
 
-### Side-by-Side Benchmark & Chip Bootstrap CIs (`cnn_v2_best.keras`)
+- **Data**: Sen1Floods11 real satellite patches, 4,085 total (1,822 flood; 2,263 non-flood).
+- **Split**: Source-chip grouped. Train: 3,264 patches; validation: 689; held-out Bolivia event: 132 patches. No source-chip overlap.
+- **Calibration**: Temperature 0.925 and operating threshold 0.37 selected on validation only. Metrics below use threshold 0.5.
+- **Run**: One deterministic seed (42). These are single-run metrics; no across-seed confidence interval is available.
 
-| Split | Chips | Patches | Accuracy [95% CI] | F1 Score [95% CI] | PR-AUC [95% CI] | ROC-AUC [95% CI] |
-|---|---:|---:|:---:|:---:|:---:|:---:|
-| **Train** | 252 | 2,337 | 0.8579 | 0.8223 | 0.9248 | 0.9299 |
-| **Val** | 89 | 802 | 0.8603 | 0.8328 | 0.9223 | 0.9273 |
-| **Test** | **88** | **814** | **0.8722** [0.8183, 0.9141] | **0.8519** [0.7765, 0.9046] | **0.9201** [0.8518, 0.9659] | **0.9108** [0.8255, 0.9642] |
-| **Bolivia Holdout** | **15** | **132** | **0.7803** [0.6739, 0.8909] | **0.7680** [0.6619, 0.8733] | **0.9403** [0.8725, 0.9833] | **0.9222** [0.8428, 0.9776] |
-
-### 11-Event Leave-One-Event-Out & Threshold Transfer:
-Cross-event generalization varies across different flood geographies:
-- **Accuracy Spread**: [0.7061 (Pakistan), 0.8621 (Paraguay median), 0.9688 (Mekong)]
-- **PR-AUC Spread**: [0.6494 (Pakistan), 0.9337 (USA median), 0.9857 (India)]
-- **F1 Spread**: [0.5698 (Pakistan), 0.7862 (Ghana median), 0.9704 (Mekong)]
-- **Threshold Transfer**: A single global threshold ($\tau = 0.60$) does **not** transfer uniformly across events (per-event oracle thresholds range from `0.26` for Bolivia to `0.72` for Pakistan). Furthermore, selecting a threshold from a small per-event calibration subset (~20% of event chips) overfits and **hurts F1 on 7 of 11 events** compared to the global threshold (e.g., Paraguay F1 drops `0.801 -> 0.683`, Sri-Lanka `0.677 -> 0.629`, Bolivia `0.815 -> 0.800`), with only 3 events improving slightly (Ghana `+0.017`, India `+0.028`, Nigeria `+0.029`).
-- **Weak Supervision Status**: Pretraining on weak-labelled Sen1Floods11 or MMFlood is marked as future work.
-
----
+| Split | Accuracy | Precision | Recall | F1 | ROC-AUC | PR-AUC | Confusion matrix (TN, FP / FN, TP) |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Train | 0.8542 | 0.9722 | 0.7019 | 0.8152 | 0.9546 | 0.9540 | 1738, 30 / 446, 1050 |
+| Validation | 0.8302 | 0.9042 | 0.5992 | 0.7208 | 0.8862 | 0.8612 | 421, 16 / 101, 151 |
+| Bolivia holdout | 0.7652 | 0.9057 | 0.6486 | 0.7559 | 0.9042 | 0.9090 | 53, 5 / 26, 48 |
 
 ## 7. Composite Flood Risk Model Status
 

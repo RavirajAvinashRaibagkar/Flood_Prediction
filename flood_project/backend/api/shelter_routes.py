@@ -19,6 +19,7 @@ from database.connection import get_db
 from database.models import Shelter
 from services.route_service import compute_routes
 from services.osm_service import fetch_water_bodies
+from services.prediction_service import prediction_service
 
 router = APIRouter()
 
@@ -302,22 +303,28 @@ async def safe_route(
     origin_lng: float = Query(...),
     dest_lat: float = Query(...),
     dest_lng: float = Query(...),
+    current_risk_score: Optional[float] = Query(None, ge=0, le=100),
 ):
     """Compute safest route from user location to a shelter using OSRM + flood scoring."""
     try:
         mid_lat = (origin_lat + dest_lat) / 2
         mid_lng = (origin_lng + dest_lng) / 2
         flood_zones = await fetch_water_bodies(mid_lat, mid_lng, radius_km=10)
+        if current_risk_score is None:
+            risk = await prediction_service.compute_risk_score(mid_lat, mid_lng)
+            current_risk_score = risk.get("score") if isinstance(risk, dict) else None
 
         routes = await compute_routes(
             origin_lat, origin_lng,
             dest_lat, dest_lng,
             flood_zones_geojson=flood_zones,
+            current_risk_score=current_risk_score,
         )
         return {
             "routes": routes,
             "count": len(routes),
             "flood_data_available": not flood_zones.get("degraded", False),
+            "current_risk_score": current_risk_score,
             "recommendation": routes[0]["label"] if routes else "No route found",
         }
     except Exception as e:

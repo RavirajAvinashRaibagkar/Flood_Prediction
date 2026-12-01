@@ -26,6 +26,8 @@ Output: data/raw/sen1floods11/checkpoints/
 
 import sys
 import hashlib
+import os
+from urllib.request import urlretrieve
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -40,6 +42,25 @@ CHECKPOINTS = [
     "v1.1/checkpoints/5e4_permanent_0_180_0.8432363867759705.cp",
     "v1.1/checkpoints/5e4_s1weak_2_3_0.45159465074539185.cp",
 ]
+
+
+def download_final_cnn_checkpoint():
+    """Fetch the production CNN asset from a configured GitHub Release URL."""
+    url = os.getenv("FLOODSENTINEL_CNN_V2_URL")
+    if not url:
+        raise RuntimeError("Set FLOODSENTINEL_CNN_V2_URL to the cnn_v2_best.keras release asset URL")
+    target = BASE.parent / "backend" / "saved_models" / "cnn_v2_best.keras"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_suffix(".keras.tmp")
+    urlretrieve(url, temporary)
+    digest = _md5(temporary)
+    expected = os.getenv("FLOODSENTINEL_CNN_V2_MD5")
+    if expected and digest.lower() != expected.lower():
+        temporary.unlink(missing_ok=True)
+        raise RuntimeError("Downloaded CNN checkpoint MD5 does not match FLOODSENTINEL_CNN_V2_MD5")
+    temporary.replace(target)
+    print(f"Downloaded cnn_v2_best.keras ({target.stat().st_size} bytes; md5={digest})")
+    return target
 
 
 def _md5(path: Path) -> str:
@@ -103,6 +124,8 @@ def main():
             raise   # fail loudly
 
     print(f"\n  Downloaded {len(results)} checkpoints to {CKPT_DIR}")
+    if os.getenv("FLOODSENTINEL_CNN_V2_URL"):
+        download_final_cnn_checkpoint()
 
     # Save manifest
     import json

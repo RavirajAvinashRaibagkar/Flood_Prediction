@@ -4,7 +4,7 @@ Main application entry point with CORS, routers, real-time WebSockets,
 and background tasks using real data from Open-Meteo, Overpass, and OSRM.
 """
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Query
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 import asyncio
@@ -27,54 +27,48 @@ from services.alert_service import evaluate_alerts
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# Default region (overridden by frontend per-request)
-DEFAULT_LAT = 28.6139
-DEFAULT_LNG = 77.2090
-
-
 # ─── Background: Real Alert Engine ──────────────────────────
 async def alert_engine():
-    """Every 60 seconds: fetch real weather + hydro data, run alert rules, broadcast."""
+    """Refresh alerts for geographic buckets recently requested by active clients."""
     while True:
         await asyncio.sleep(60)
-        try:
-            weather = await fetch_open_meteo(DEFAULT_LAT, DEFAULT_LNG)
-            hydro = await fetch_river_levels(DEFAULT_LAT, DEFAULT_LNG)
-
-            region_data = {
-                "lat": DEFAULT_LAT,
-                "lng": DEFAULT_LNG,
-                "rainfall_1h": weather.get("current", {}).get("rainfall_1h", 0),
-                "soil_moisture": weather.get("current", {}).get("soil_moisture"),
-                "precipitation_probability": weather.get("current", {}).get("precipitation_probability"),
-                "hydro_available": hydro.get("available", False),
-                "current_discharge": hydro.get("current_discharge"),
-                "avg_7day": hydro.get("avg_7day"),
-                "surge_ratio": hydro.get("surge_ratio"),
-                "danger_threshold_discharge": hydro.get("danger_threshold_discharge"),
-                "danger_threshold": hydro.get("danger_threshold_discharge"),
-                "trend": hydro.get("trend", "unknown"),
-            }
-
-            new_alerts = evaluate_alerts(region_data)
-            for alert in new_alerts:
-                await manager.broadcast(alert, channel="alerts")
-                logger.info(f"Alert broadcasted: [{alert['severity']}] {alert['message']}")
-
-        except Exception as e:
-            logger.error(f"Alert engine error: {e}")
+        from services.region_registry import get_active_regions
+        for region_key, region in get_active_regions():
+            try:
+                lat, lng = region["lat"], region["lng"]
+                weather = await fetch_open_meteo(lat, lng)
+                hydro = await fetch_river_levels(lat, lng)
+                region_data = {
+                    "region_key": region_key, "lat": lat, "lng": lng,
+                    "rainfall_1h": weather.get("current", {}).get("rainfall_1h", 0),
+                    "soil_moisture": weather.get("current", {}).get("soil_moisture"),
+                    "precipitation_probability": weather.get("current", {}).get("precipitation_probability"),
+                    "hydro_available": hydro.get("available", False),
+                    "current_discharge": hydro.get("current_discharge"),
+                    "avg_7day": hydro.get("avg_7day"),
+                    "surge_ratio": hydro.get("surge_ratio"),
+                    "danger_threshold_discharge": hydro.get("danger_threshold_discharge"),
+                    "danger_threshold": hydro.get("danger_threshold_discharge"),
+                    "trend": hydro.get("trend", "unknown"),
+                }
+                for alert in evaluate_alerts(region_data):
+                    await manager.broadcast(alert, channel=f"alerts:{region_key}")
+            except Exception as e:
+                logger.error("Alert engine error for %s: %s", region_key, e)
 
 
 # ─── Background: Weather Refresher ──────────────────────────
 async def weather_refresher():
-    """Pre-warm the weather cache every 10 minutes."""
+    """Pre-warm cached weather for recently requested regions every 10 minutes."""
     while True:
         await asyncio.sleep(600)
-        try:
-            await fetch_open_meteo(DEFAULT_LAT, DEFAULT_LNG)
-            logger.info("Weather cache refreshed")
-        except Exception as e:
-            logger.error(f"Weather refresh error: {e}")
+        from services.region_registry import get_active_regions
+        for region_key, region in get_active_regions():
+            try:
+                await fetch_open_meteo(region["lat"], region["lng"])
+                logger.info("Weather cache refreshed for %s", region_key)
+            except Exception as e:
+                logger.error("Weather refresh error for %s: %s", region_key, e)
 
 
 # ─── App Lifecycle ──────────────────────────────────────────
@@ -104,7 +98,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[origin.strip() for origin in os.getenv(
-        "CORS_ORIGINS", "http://localhost:5173,http://localhost:5174,http://localhost:3000"
+        "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,http://localhost:3000,http://127.0.0.1:3000"
     ).split(",") if origin.strip()],
     allow_credentials=True,
     allow_methods=["*"],
@@ -122,17 +116,20 @@ app.include_router(shelter_router, prefix="/api/shelters", tags=["Shelters"])
 
 # ─── WebSocket Endpoints ────────────────────────────────────
 @app.websocket("/ws/{channel}")
-async def websocket_endpoint(websocket: WebSocket, channel: str):
+async def websocket_endpoint(websocket: WebSocket, channel: str, lat: float = Query(...), lng: float = Query(...)):
     if channel not in ["alerts", "predictions"]:
         await websocket.close(code=1008)
         return
 
-    await manager.connect(websocket, channel=channel)
+    from services.region_registry import region_key, touch_region
+    touch_region(lat, lng)
+    channel_key = f"{channel}:{region_key(lat, lng)}"
+    await manager.connect(websocket, channel=channel_key)
     try:
         while True:
             await websocket.receive_text()
     except WebSocketDisconnect:
-        manager.disconnect(websocket, channel=channel)
+        manager.disconnect(websocket, channel=channel_key)
 
 
 # ─── Health Check ───────────────────────────────────────────
@@ -184,12 +181,13 @@ async def health_check():
             "cnn_loaded": cnn_loaded,
             "risk_loaded": risk_loaded,
             "lstm_loaded": gbm_loaded,  # backwards compatibility
+            "lstm_loaded_deprecated": True,
         }
     except Exception:
         gbm_loaded = False
         cnn_loaded = False
         risk_loaded = False
-        model_status = {"gbm_loaded": False, "cnn_loaded": False, "risk_loaded": False, "lstm_loaded": False}
+        model_status = {"gbm_loaded": False, "cnn_loaded": False, "risk_loaded": False, "lstm_loaded": False, "lstm_loaded_deprecated": True}
 
     loaded_models = [
         {
@@ -217,6 +215,7 @@ async def health_check():
 
     return {
         "status": "healthy" if (gbm_loaded and cnn_loaded) else "degraded",
+        "degraded_reason": None if (gbm_loaded and cnn_loaded) else ("CNN checkpoint missing: cnn_v2_best.keras" if not cnn_loaded else "GBM model artifacts unavailable"),
         "model_version": "v4",
         "pipeline_version": pipeline_version,
         "metric_date": metrics_date,
@@ -239,7 +238,7 @@ async def root():
     return {
         "name": "FloodSentinel AI",
         "version": "2.0.0",
-        "model_version": "v3",
+        "model_version": "v4",
         "status": "operational",
         "data_sources": {
             "weather": "Open-Meteo (real-time)",

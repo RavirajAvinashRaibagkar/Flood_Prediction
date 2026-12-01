@@ -1,0 +1,127 @@
+{
+  "model": "FloodCNN-v2-MobileNetV2-LeakageFree",
+  "bugs_fixed": [
+    "real_data",
+    "source_chip_group_split",
+    "validation_only_calibration",
+    "full_metrics"
+  ],
+  "data_mode": "real",
+  "seeds": [
+    42
+  ],
+  "per_seed": [
+    {
+      "seed": 42,
+      "data_source": "Sen1Floods11 (real satellite); leave-one-event-out headline holdout: Bolivia",
+      "phases": [
+        {
+          "phase": 1,
+          "epochs": 19
+        },
+        {
+          "phase": 2,
+          "epochs": 25
+        },
+        {
+          "phase": 3,
+          "epochs": 10
+        }
+      ],
+      "val_metrics": {
+        "split": "Val",
+        "accuracy": 0.8301886792452831,
+        "precision": 0.9041916167664671,
+        "recall": 0.5992063492063492,
+        "f1": 0.720763723150358,
+        "roc_auc": 0.8861919290981077,
+        "pr_auc": 0.861247134648715,
+        "confusion_matrix": [
+          [
+            421,
+            16
+          ],
+          [
+            101,
+            151
+          ]
+        ],
+        "majority_baseline_acc": 0.6342525399129173
+      },
+      "test_metrics": {
+        "split": "Test",
+        "accuracy": 0.7651515151515151,
+        "precision": 0.9056603773584906,
+        "recall": 0.6486486486486487,
+        "f1": 0.7559055118110236,
+        "roc_auc": 0.9042404473438956,
+        "pr_auc": 0.9090050519846802,
+        "confusion_matrix": [
+          [
+            53,
+            5
+          ],
+          [
+            26,
+            48
+          ]
+        ],
+        "majority_baseline_acc": 0.5606060606060606
+      },
+      "train_metrics": {
+        "split": "Train",
+        "accuracy": 0.8541666666666666,
+        "precision": 0.9722222222222222,
+        "recall": 0.7018716577540107,
+        "f1": 0.8152173913043478,
+        "roc_auc": 0.9546324134343165,
+        "pr_auc": 0.9540370757935622,
+        "confusion_matrix": [
+          [
+            1738,
+            30
+          ],
+          [
+            446,
+            1050
+          ]
+        ],
+        "majority_baseline_acc": 0.5416666666666667
+      },
+      "overfit_check": {
+        "acc_gap": 0.08901515151515149,
+        "f1_gap": 0.05931187949332417,
+        "auc_gap": 0.05039196609042085
+      },
+      "model_path": "D:\\Projects\\Flood_Prediction\\flood_project\\ml_training\\saved_models\\cnn_v2_seed42.keras",
+      "temperature": 0.925,
+      "optimal_threshold": 0.36999999999999994
+    }
+  ],
+  "ci_test": null,
+  "headline_metric": {
+    "holdout": "Bolivia leave-one-event-out",
+    "metrics": {
+      "split": "Test",
+      "accuracy": 0.7651515151515151,
+      "precision": 0.9056603773584906,
+      "recall": 0.6486486486486487,
+      "f1": 0.7559055118110236,
+      "roc_auc": 0.9042404473438956,
+      "pr_auc": 0.9090050519846802,
+      "confusion_matrix": [
+        [
+          53,
+          5
+        ],
+        [
+          26,
+          48
+        ]
+      ],
+      "majority_baseline_acc": 0.5606060606060606
+    },
+    "source": "computed from held-out patches after retraining"
+  },
+  "evaluation_threshold": 0.5
+}

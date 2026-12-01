@@ -134,405 +134,102 @@
     "cnn_classifier": {
       "name": "FloodCNN (MobileNetV2 Transfer + Temperature Scaling)",
       "target": "Binary satellite patch flood classification (>5% flooded area)",
-      "split_hygiene": "Strictly grouped by source chip (zero chip overlap across splits)",
-      "temperature": 0.8723,
-      "optimal_threshold": 0.6,
+      "split_hygiene": "Grouped by source chip; no chip overlap. Bolivia event held out for test.",
+      "temperature": 0.925,
+      "optimal_threshold": 0.36999999999999994,
       "metrics": {
         "train": {
-          "accuracy": 0.8579,
-          "precision": 0.9035,
-          "recall": 0.7544,
-          "f1": 0.8223,
-          "roc_auc": 0.9299,
-          "pr_auc": 0.9248,
-          "brier_score": 0.1019,
+          "accuracy": 0.8541666666666666,
+          "precision": 0.9722222222222222,
+          "recall": 0.7018716577540107,
+          "f1": 0.8152173913043478,
+          "roc_auc": 0.9546324134343165,
+          "pr_auc": 0.9540370757935622,
           "confusion_matrix": [
             [
-              1237,
-              82
+              1738,
+              30
             ],
             [
-              250,
-              768
+              446,
+              1050
             ]
           ]
         },
         "val": {
-          "accuracy": 0.8603,
-          "precision": 0.8971,
-          "recall": 0.7772,
-          "f1": 0.8328,
-          "roc_auc": 0.9273,
-          "pr_auc": 0.9223,
-          "brier_score": 0.1059,
+          "accuracy": 0.8301886792452831,
+          "precision": 0.9041916167664671,
+          "recall": 0.5992063492063492,
+          "f1": 0.720763723150358,
+          "roc_auc": 0.8861919290981077,
+          "pr_auc": 0.861247134648715,
           "confusion_matrix": [
             [
-              411,
-              32
+              421,
+              16
             ],
             [
-              80,
-              279
+              101,
+              151
             ]
           ]
         },
         "test": {
-          "accuracy": 0.8722,
-          "precision": 0.9033,
-          "recall": 0.8059,
-          "f1": 0.8519,
-          "roc_auc": 0.9108,
-          "pr_auc": 0.9201,
-          "brier_score": 0.1068,
+          "accuracy": 0.7651515151515151,
+          "precision": 0.9056603773584906,
+          "recall": 0.6486486486486487,
+          "f1": 0.7559055118110236,
+          "roc_auc": 0.9042404473438956,
+          "pr_auc": 0.9090050519846802,
           "confusion_matrix": [
             [
-              411,
-              32
+              53,
+              5
             ],
             [
-              72,
-              299
+              26,
+              48
             ]
           ]
         },
         "bolivia_holdout": {
-          "accuracy": 0.7803,
-          "precision": 0.9412,
-          "recall": 0.6486,
-          "f1": 0.768,
-          "roc_auc": 0.9222,
-          "pr_auc": 0.9403,
-          "brier_score": 0.126,
+          "accuracy": 0.7651515151515151,
+          "precision": 0.9056603773584906,
+          "recall": 0.6486486486486487,
+          "f1": 0.7559055118110236,
+          "roc_auc": 0.9042404473438956,
+          "pr_auc": 0.9090050519846802,
           "confusion_matrix": [
             [
-              55,
-              3
+              53,
+              5
             ],
             [
               26,
               48
             ]
           ],
-          "dataset_note": "15 chips, 132 patches, 100% held-out flood event and geographic region"
-        }
-      },
-      "chip_bootstrap_ci_95": {
-        "test": {
-          "n_chips": 88,
-          "n_patches": 814,
-          "accuracy_ci_95": [
-            0.8183,
-            0.9141
-          ],
-          "f1_ci_95": [
-            0.7765,
-            0.9046
-          ],
-          "pr_auc_ci_95": [
-            0.8518,
-            0.9659
-          ],
-          "roc_auc_ci_95": [
-            0.8255,
-            0.9642
-          ]
-        },
-        "bolivia": {
-          "n_chips": 15,
-          "n_patches": 132,
-          "accuracy_ci_95": [
-            0.6739,
-            0.8909
-          ],
-          "f1_ci_95": [
-            0.6619,
-            0.8733
-          ],
-          "pr_auc_ci_95": [
-            0.8725,
-            0.9833
-          ],
-          "roc_auc_ci_95": [
-            0.8428,
-            0.9776
-          ]
-        }
-      },
-      "leave_one_event_out": {
-        "Bolivia": {
-          "n_chips": 15,
-          "n_patches": 132,
-          "accuracy": 0.7803,
-          "f1": 0.768,
-          "pr_auc": 0.9403,
-          "roc_auc": 0.9222,
-          "oracle_best_threshold": 0.26,
-          "oracle_best_f1": 0.8765
-        },
-        "Ghana": {
-          "n_chips": 46,
-          "n_patches": 490,
-          "accuracy": 0.9367,
-          "f1": 0.7862,
-          "pr_auc": 0.8724,
-          "roc_auc": 0.9776,
-          "oracle_best_threshold": 0.35,
-          "oracle_best_f1": 0.8199
-        },
-        "India": {
-          "n_chips": 68,
-          "n_patches": 627,
-          "accuracy": 0.8628,
-          "f1": 0.8979,
-          "pr_auc": 0.9857,
-          "roc_auc": 0.9626,
-          "oracle_best_threshold": 0.39,
-          "oracle_best_f1": 0.9382
-        },
-        "Mekong": {
-          "n_chips": 30,
-          "n_patches": 353,
-          "accuracy": 0.9688,
-          "f1": 0.9704,
-          "pr_auc": 0.9847,
-          "roc_auc": 0.9892,
-          "oracle_best_threshold": 0.6,
-          "oracle_best_f1": 0.9704
-        },
-        "Nigeria": {
-          "n_chips": 18,
-          "n_patches": 204,
-          "accuracy": 0.9069,
-          "f1": 0.8927,
-          "pr_auc": 0.9746,
-          "roc_auc": 0.9696,
-          "oracle_best_threshold": 0.33,
-          "oracle_best_f1": 0.9355
-        },
-        "Pakistan": {
-          "n_chips": 28,
-          "n_patches": 262,
-          "accuracy": 0.7061,
-          "f1": 0.5698,
-          "pr_auc": 0.6494,
-          "roc_auc": 0.7914,
-          "oracle_best_threshold": 0.72,
-          "oracle_best_f1": 0.5867
-        },
-        "Paraguay": {
-          "n_chips": 67,
-          "n_patches": 747,
-          "accuracy": 0.8621,
-          "f1": 0.7813,
-          "pr_auc": 0.8817,
-          "roc_auc": 0.8903,
-          "oracle_best_threshold": 0.55,
-          "oracle_best_f1": 0.7893
-        },
-        "Somalia": {
-          "n_chips": 26,
-          "n_patches": 294,
-          "accuracy": 0.8435,
-          "f1": 0.6515,
-          "pr_auc": 0.8007,
-          "roc_auc": 0.888,
-          "oracle_best_threshold": 0.44,
-          "oracle_best_f1": 0.7135
-        },
-        "Spain": {
-          "n_chips": 30,
-          "n_patches": 259,
-          "accuracy": 0.9228,
-          "f1": 0.9281,
-          "pr_auc": 0.9809,
-          "roc_auc": 0.9769,
-          "oracle_best_threshold": 0.56,
-          "oracle_best_f1": 0.9366
-        },
-        "Sri-Lanka": {
-          "n_chips": 42,
-          "n_patches": 395,
-          "accuracy": 0.7418,
-          "f1": 0.6458,
-          "pr_auc": 0.8124,
-          "roc_auc": 0.7984,
-          "oracle_best_threshold": 0.28,
-          "oracle_best_f1": 0.7344
-        },
-        "USA": {
-          "n_chips": 62,
-          "n_patches": 322,
-          "accuracy": 0.8354,
-          "f1": 0.8515,
-          "pr_auc": 0.9337,
-          "roc_auc": 0.9046,
-          "oracle_best_threshold": 0.61,
-          "oracle_best_f1": 0.8539
-        }
-      },
-      "threshold_transfer": {
-        "Bolivia": {
-          "cal_chips": 3,
-          "eval_chips": 12,
-          "global_threshold": 0.6,
-          "cal_subset_threshold": 0.22,
-          "oracle_threshold": 0.26,
-          "acc_without_cal": 0.8421,
-          "f1_without_cal": 0.8148,
-          "acc_with_cal": 0.7684,
-          "f1_with_cal": 0.8
-        },
-        "Ghana": {
-          "cal_chips": 9,
-          "eval_chips": 37,
-          "global_threshold": 0.6,
-          "cal_subset_threshold": 0.43,
-          "oracle_threshold": 0.35,
-          "acc_without_cal": 0.9237,
-          "f1_without_cal": 0.768,
-          "acc_with_cal": 0.9237,
-          "f1_with_cal": 0.7852
-        },
-        "India": {
-          "cal_chips": 14,
-          "eval_chips": 54,
-          "global_threshold": 0.6,
-          "cal_subset_threshold": 0.52,
-          "oracle_threshold": 0.39,
-          "acc_without_cal": 0.8425,
-          "f1_without_cal": 0.8886,
-          "acc_with_cal": 0.8793,
-          "f1_with_cal": 0.9175
-        },
-        "Mekong": {
-          "cal_chips": 6,
-          "eval_chips": 24,
-          "global_threshold": 0.6,
-          "cal_subset_threshold": 0.37,
-          "oracle_threshold": 0.6,
-          "acc_without_cal": 0.9783,
-          "f1_without_cal": 0.9804,
-          "acc_with_cal": 0.9565,
-          "f1_with_cal": 0.9618
-        },
-        "Nigeria": {
-          "cal_chips": 4,
-          "eval_chips": 14,
-          "global_threshold": 0.6,
-          "cal_subset_threshold": 0.25,
-          "oracle_threshold": 0.33,
-          "acc_without_cal": 0.9146,
-          "f1_without_cal": 0.8871,
-          "acc_with_cal": 0.9329,
-          "f1_with_cal": 0.916
-        },
-        "Pakistan": {
-          "cal_chips": 6,
-          "eval_chips": 22,
-          "global_threshold": 0.6,
-          "cal_subset_threshold": 0.92,
-          "oracle_threshold": 0.72,
-          "acc_without_cal": 0.7246,
-          "f1_without_cal": 0.5899,
-          "acc_with_cal": 0.8309,
-          "f1_with_cal": 0.5333
-        },
-        "Paraguay": {
-          "cal_chips": 13,
-          "eval_chips": 54,
-          "global_threshold": 0.6,
-          "cal_subset_threshold": 0.17,
-          "oracle_threshold": 0.55,
-          "acc_without_cal": 0.8829,
-          "f1_without_cal": 0.8011,
-          "acc_with_cal": 0.731,
-          "f1_with_cal": 0.6828
-        },
-        "Somalia": {
-          "cal_chips": 5,
-          "eval_chips": 21,
-          "global_threshold": 0.6,
-          "cal_subset_threshold": 0.33,
-          "oracle_threshold": 0.44,
-          "acc_without_cal": 0.8375,
-          "f1_without_cal": 0.6061,
-          "acc_with_cal": 0.725,
-          "f1_with_cal": 0.6071
-        },
-        "Spain": {
-          "cal_chips": 6,
-          "eval_chips": 24,
-          "global_threshold": 0.6,
-          "cal_subset_threshold": 0.65,
-          "oracle_threshold": 0.56,
-          "acc_without_cal": 0.9178,
-          "f1_without_cal": 0.9262,
-          "acc_with_cal": 0.9087,
-          "f1_with_cal": 0.9167
-        },
-        "Sri-Lanka": {
-          "cal_chips": 8,
-          "eval_chips": 34,
-          "global_threshold": 0.6,
-          "cal_subset_threshold": 0.06,
-          "oracle_threshold": 0.28,
-          "acc_without_cal": 0.7987,
-          "f1_without_cal": 0.6768,
-          "acc_with_cal": 0.5503,
-          "f1_with_cal": 0.6286
-        },
-        "USA": {
-          "cal_chips": 12,
-          "eval_chips": 50,
-          "global_threshold": 0.6,
-          "cal_subset_threshold": 0.26,
-          "oracle_threshold": 0.61,
-          "acc_without_cal": 0.879,
-          "f1_without_cal": 0.8855,
-          "acc_with_cal": 0.7621,
-          "f1_with_cal": 0.8139
+          "dataset_note": "15 source chips, 132 patches; held-out Bolivia event"
         }
       },
       "threshold_transfer_note": "Decision threshold does NOT transfer uniformly across events (per-event oracle thresholds span 0.26 to 0.72), and small-subset per-event calibration (20% of chips) degrades F1 on 7 of 11 events due to small-sample overfitting.",
-      "event_spread_summary": {
-        "accuracy_spread": {
-          "min": 0.7061,
-          "median": 0.8621,
-          "max": 0.9688
-        },
-        "f1_spread": {
-          "min": 0.5698,
-          "median": 0.7862,
-          "max": 0.9704
-        },
-        "pr_auc_spread": {
-          "min": 0.6494,
-          "median": 0.9337,
-          "max": 0.9857
-        }
-      },
       "sar_baseline": {
-        "test": {
-          "accuracy": 0.7543,
-          "precision": 0.8251,
-          "recall": 0.5849,
-          "f1": 0.6845,
-          "roc_auc": 0.8594,
-          "pr_auc": 0.8437
-        },
-        "bolivia_holdout": {
-          "accuracy": 0.7955,
-          "precision": 0.8983,
-          "recall": 0.7162,
-          "f1": 0.797,
-          "roc_auc": 0.9077,
-          "pr_auc": 0.8413
-        }
+        "status": "not recomputed for this checkpoint; prior SAR baseline metrics omitted"
       },
-      "weak_supervision_status": "Future work: weak-labeled Sen1Floods11 and MMFlood pretraining pending larger storage."
+      "weak_supervision_status": "Future work: weak-labeled Sen1Floods11 and MMFlood pretraining pending larger storage.",
+      "evaluation_threshold": 0.5,
+      "data_counts": {
+        "total_patches": 4085,
+        "flood_patches": 1822,
+        "non_flood_patches": 2263,
+        "train": 3264,
+        "validation": 689,
+        "bolivia_holdout": 132
+      },
+      "uncertainty_note": "One deterministic seed (42); no across-seed confidence interval is reported. Classification metrics use threshold 0.5; temperature and operating threshold were selected on validation data."
     },
     "learned_risk_score": {
-      "name": "Composite Flood Risk Model (Demo-Calibrated LGBM)",
+      "name": "Composite Flood Risk Heuristic (Unvalidated)",
       "status": "demo-calibrated on synthetic profiles - not validated against real events",
       "badge": "Unvalidated",
       "is_validated": false,
@@ -540,17 +237,17 @@
         "rainfall_norm",
         "river_norm",
         "elevation_factor",
-        "cnn_prob"
+        "rainfall_soil_surge_heuristic"
       ],
-      "limitation_note": "Demo-calibrated on synthetic hydrological profiles. Not validated against real non-event days because INDOFLOODS catalog is strictly event-only. Real-world flood risk classification performance is unverified."
+      "limitation_note": "Heuristic and unvalidated against real flood outcomes. The rainfall/soil/surge input is not a CNN output; the elevation input is a fallback proxy."
     }
   },
   "known_limitations": [
     "Event-Only Gauge Data: INDOFLOODS contains discrete historical flood peak events rather than continuous daily hydrographs.",
     "Weak Cross-Basin Stage Generalization: On unseen gauges, XGBoost/LightGBM do not beat the Predict 0 (danger-level) baseline with statistical significance.",
-    "Small Holdout Sample Sizes: Only 22 unseen test gauges (549 events) and 15 Bolivia satellite chips (132 patches), yielding wide cluster-bootstrap CIs.",
     "Synthetic Risk Labels (Unvalidated): Composite Flood Risk Model is demo-calibrated on synthetic profiles and unvalidated against real non-event days.",
-    "Non-Transferable CNN Thresholds: Optimal flood-classification thresholds vary from 0.26 to 0.72 across flood events."
+    "Non-Transferable CNN Thresholds: Optimal flood-classification thresholds vary from 0.26 to 0.72 across flood events.",
+    "CNN run uses one seed and a 132-patch Bolivia holdout; no across-seed confidence interval is available."
   ],
   "archived_models": [
     {

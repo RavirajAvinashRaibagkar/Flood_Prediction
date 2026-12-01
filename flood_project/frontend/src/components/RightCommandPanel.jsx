@@ -64,6 +64,8 @@ export default function RightCommandPanel({ riskScore, alertStatus, routing, ori
           <p>⏱ {score === null ? 'Risk service unavailable' : level === 'HIGH' ? 'High risk — follow local authority guidance' : level === 'MEDIUM' ? 'Monitor local advisories' : 'No elevated risk detected'}</p>
           <p>👥 Population at Risk (rough estimate): {populationAtRisk ? populationAtRisk.total.toLocaleString() : '—'}</p>
           <p>🆘 People requesting help: {signalSummary.help}</p>
+          {riskScore?.degraded && <p className="text-amber-300">Degraded inputs: {(riskScore.missing_sources || []).join(', ') || 'fallback data'}</p>}
+          {riskScore?.stale && <p className="text-amber-300">Showing stale cached data: {(riskScore.stale_sources || []).join(', ')}</p>}
         </div>
         <div className={`mt-2 p-2 rounded-md bg-white/5 border-l-2 ${riskBorderColor}`}>
           <p className="text-[10px] font-medium text-slate-200">

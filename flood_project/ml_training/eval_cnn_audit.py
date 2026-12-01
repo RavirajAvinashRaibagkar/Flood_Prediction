@@ -93,7 +93,7 @@ def run_sar_baseline(df):
     splits = []
 
     for _, row in df.iterrows():
-        img = np.array(Image.open(row["path"]), dtype=np.float32) / 255.0
+        img = np.array(Image.open(row["path"]), dtype=np.float32)
         m = img.mean(axis=(0, 1))
         s = img.std(axis=(0, 1))
         features.append([m[0], m[1], m[2], s[0], s[1], s[2]])
@@ -147,7 +147,7 @@ def predict_in_batches(model, file_paths, target_size=(224, 224), batch_size=32)
         batch_imgs = []
         for p in batch_paths:
             img = Image.open(p).convert("RGB").resize(target_size)
-            batch_imgs.append(np.array(img, dtype=np.float32) / 255.0)
+            batch_imgs.append(np.array(img, dtype=np.float32))
         X_batch = np.array(batch_imgs, dtype=np.float32)
         p_batch = model.predict(X_batch, verbose=0).flatten()
         probs.extend(p_batch.tolist())

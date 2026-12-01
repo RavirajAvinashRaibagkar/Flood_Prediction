@@ -150,3 +150,12 @@ Format: `[PHASE] YYYY-MM-DD: Description (one-line rationale)`
 - [ ] Phase 4: Per-event results, failure gallery, Grad-CAM
 - [ ] Phase 5: Integration with backend /health endpoint
 - [x] Phase 6: Routing validation with SpaceNet 8 + OSMnx & real mask ingestion
+
+## 2026-12-01 — FloodSentinel reliability pass
+- Aligned current weather, history, and forecast to the current local hour using Open-Meteo's UTC offset; weather/hydro retries now propagate to retry wrappers and stale caches remain available with `stale: true`.
+- Shared v4 gauge feature derivation between training and inference; corrected oldest-to-newest daily rainfall ordering; responses now name imputed fields and lower confidence when more than three are imputed.
+- Elevation failures now return `None` after retries, preserving stale cache when available. The regional risk score is explicitly documented as heuristic and unvalidated; its rainfall/soil/surge component is not labeled as CNN output.
+- Alert processing now refreshes recently requested regions and uses per-region WebSocket channels and rule-based deduplication. Removed fabricated active sensor markers.
+- OSM caching now keys by radius, supports two-node lines and multipolygon holes, caps and simplifies features, and uses a tighter large-radius waterway query. Route ranking uses distance relative to fastest route, excludes regional risk from ranking, and reports it separately.
+- Fixed CNN input scaling in training and inference, seeded patch sampling, and chip-group splits with Bolivia held out when present. Validation-only calibration and best-checkpoint selection are implemented. Retrained on 4,085 real patches (train 3,264; validation 689; Bolivia holdout 132). At threshold 0.5, Bolivia holdout PR-AUC is 0.9090 and F1 is 0.7559; one seed only, with no across-seed CI. Validation selected temperature 0.925 and operating threshold 0.37.
+- Updated degraded/stale/imputed UI indicators, Pune fallback region, API/WS proxy defaults, Docker build argument, CORS guidance, optional TensorFlow requirements, and stale LSTM/risk labels.

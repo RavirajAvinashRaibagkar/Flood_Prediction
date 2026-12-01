@@ -1,7 +1,7 @@
 import { useShelter } from '../context/ShelterContext'
 
 export default function ShelterPanel() {
-  const { summary, nearestSafe, selectedShelter, setSelectedShelter, shelterRoute, routeLoading, shelters } = useShelter()
+  const { summary, nearestSafe, selectedShelter, setSelectedShelter, shelterRoute, routeLoading } = useShelter()
 
   const nearest = nearestSafe?.shelter
   const dist = nearestSafe?.distance_km

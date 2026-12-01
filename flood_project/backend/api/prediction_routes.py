@@ -1,7 +1,7 @@
 """
 Prediction API Routes
 POST /api/predict/image        — CNN classifier
-POST /api/predict/timeseries   — LSTM model
+POST /api/predict/timeseries   — GBM gauge model
 GET  /api/predict/risk-score   — composite risk score
 """
 
@@ -33,7 +33,7 @@ async def predict_image(file: UploadFile = File(...)):
 
 @router.post("/timeseries")
 async def predict_timeseries(file: UploadFile = File(...)):
-    """Run LSTM forecast on uploaded CSV time-series data."""
+    """Run the gauge-specific GBM forecast on uploaded tabular data."""
     if file.filename and not file.filename.lower().endswith('.csv'):
         raise HTTPException(status_code=400, detail="File must be CSV format")
 

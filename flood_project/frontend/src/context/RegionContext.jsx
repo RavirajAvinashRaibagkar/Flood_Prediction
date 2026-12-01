@@ -1,13 +1,13 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useState, useCallback, useEffect } from 'react'
+import { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react'
 
 const RegionContext = createContext(null)
 
 const DEFAULT_REGION = {
-    lat: 28.6139,
-    lng: 77.2090,
-    regionName: "Delhi NCR",
-    bbox: [28.40, 76.84, 28.88, 77.35], // [south, west, north, east]
+    lat: 18.5204,
+    lng: 73.8567,
+    regionName: "Pune",
+    bbox: [18.37, 73.60, 18.67, 74.11], // [south, west, north, east]
     zoom: 11
 }
 
@@ -80,9 +80,13 @@ export function RegionProvider({ children }) {
 
     // The dashboard already needs the user's location for nearby shelters and
     // predictions, so request it once when the app opens. If permission is
-    // declined, the Delhi demonstration region remains available as a fallback.
+    // declined, Pune remains the fallback region.
+    const initialized = useRef(false)
     useEffect(() => {
-        locateMe()
+        if (initialized.current) return
+        initialized.current = true
+        const task = setTimeout(() => locateMe(), 0)
+        return () => clearTimeout(task)
     }, [locateMe])
 
     return (

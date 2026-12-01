@@ -1,7 +1,8 @@
 import axios from 'axios'
 
 const api = axios.create({
-    baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api',
+    // Use Vite's same-origin proxy in development and the frontend proxy in Docker.
+    baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
     timeout: 30000,
     headers: { 'Content-Type': 'application/json' }
 })
@@ -47,7 +48,7 @@ export const getInfrastructure = (lat, lng) =>
 
 // ─── Sensor Endpoints ──────────────────────────────────────
 export const listSensors = (lat, lng) =>
-    api.get('/sensors', { params: { lat, lng } })
+    api.get('/sensors/', { params: { lat, lng } })
 
 export const getSensorLevels = (lat, lng) =>
     api.get('/sensors/levels', { params: { lat, lng } })

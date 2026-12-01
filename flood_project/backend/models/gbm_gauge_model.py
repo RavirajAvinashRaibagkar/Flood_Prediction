@@ -17,6 +17,7 @@ from typing import Dict, Any, Optional, List, Union
 import numpy as np
 import pandas as pd
 import joblib
+from models.gbm_feature_math import derive_gauge_features
 
 logger = logging.getLogger(__name__)
 
@@ -116,7 +117,7 @@ def load_trained_model() -> Optional[GBMGaugeBundle]:
         return None
 
 
-def _prepare_feature_row(data: Union[Dict[str, Any], pd.DataFrame, np.ndarray]) -> np.ndarray:
+def _prepare_feature_row(data: Union[Dict[str, Any], pd.DataFrame, np.ndarray], return_imputed=False):
     """Prepare a 1 x 28 feature vector from dict, dataframe or array with training-median imputation."""
     row_dict = {}
     if isinstance(data, dict):
@@ -125,13 +126,7 @@ def _prepare_feature_row(data: Union[Dict[str, Any], pd.DataFrame, np.ndarray]) 
         # If DataFrame has 10 rows (e.g. time-series CSV), aggregate temporal features
         if len(data) >= 10 and "rainfall_delta_mm" in data.columns:
             rf = data["rainfall_delta_mm"].tail(10).to_numpy()
-            for i in range(10):
-                row_dict[f"rainfall_t{10-i}d"] = float(rf[i])
-            row_dict["rainfall_sum_1d"] = float(rf[-1])
-            row_dict["rainfall_sum_3d"] = float(np.sum(rf[-3:]))
-            row_dict["rainfall_sum_5d"] = float(np.sum(rf[-5:]))
-            row_dict["rainfall_sum_10d"] = float(np.sum(rf))
-            row_dict["rainfall_max_daily"] = float(np.max(rf))
+            row_dict.update(derive_gauge_features(rf))
         # Copy any matching columns from the last row
         last_row = data.iloc[-1].to_dict()
         for k, v in last_row.items():
@@ -139,27 +134,40 @@ def _prepare_feature_row(data: Union[Dict[str, Any], pd.DataFrame, np.ndarray]) 
                 row_dict[k] = v
     elif isinstance(data, np.ndarray):
         if data.size == FEATURES:
-            return data.reshape(1, FEATURES).astype(np.float32)
+            row_dict = dict(zip(FEATURE_NAMES, data.reshape(-1).tolist()))
         elif data.ndim == 2 and data.shape[0] >= 10 and data.shape[1] >= 1:
             # Assume first column is rainfall delta
             rf = data[-10:, 0]
-            for i in range(10):
-                row_dict[f"rainfall_t{10-i}d"] = float(rf[i])
-            row_dict["rainfall_sum_1d"] = float(rf[-1])
-            row_dict["rainfall_sum_3d"] = float(np.sum(rf[-3:]))
-            row_dict["rainfall_sum_5d"] = float(np.sum(rf[-5:]))
-            row_dict["rainfall_sum_10d"] = float(np.sum(rf))
-            row_dict["rainfall_max_daily"] = float(np.max(rf))
+            row_dict.update(derive_gauge_features(rf))
+
+    rain_keys = [f"rainfall_t{i}d" for i in range(1, 11)]
+    if any(k in row_dict for k in rain_keys):
+        try:
+            daily = [row_dict.get(k, 0.0) for k in rain_keys]
+            row_dict.update(derive_gauge_features(
+                daily, month=row_dict.get("start_month"),
+                event_duration=row_dict.get("event_duration_days", 5.0),
+                dfsi=row_dict.get("dfsi_severity_index", 0.5),
+                lat=row_dict.get("lat"), lon=row_dict.get("lon"),
+                danger=row_dict.get("danger_level_m"), warning=row_dict.get("warning_level_m"),
+                area=row_dict.get("catchment_area_km2"), relief=row_dict.get("catchment_relief_m"),
+                drainage=row_dict.get("drainage_density"), relief_ratio=row_dict.get("relief_ratio"),
+                annual_rain=row_dict.get("annual_precipitation_mm")))
+        except (TypeError, ValueError):
+            pass
 
     # Assemble vector using FEATURE_NAMES and IMPUTATION_MEDIANS
     vec = np.zeros(FEATURES, dtype=np.float32)
+    imputed = []
     for i, feat in enumerate(FEATURE_NAMES):
         val = row_dict.get(feat)
         if val is None or pd.isna(val) or not np.isfinite(float(val)):
+            imputed.append(feat)
             val = IMPUTATION_MEDIANS.get(feat, 0.0)
         vec[i] = float(val)
 
-    return vec.reshape(1, FEATURES)
+    result = vec.reshape(1, FEATURES)
+    return (result, imputed) if return_imputed else result
 
 
 def predict_water_level(
@@ -170,7 +178,7 @@ def predict_water_level(
     """
     Predict peak water level (m), 80% confidence interval, and danger exceedance probability.
     """
-    X = _prepare_feature_row(input_data)
+    X, features_imputed = _prepare_feature_row(input_data, return_imputed=True)
     danger_idx = FEATURE_NAMES.index("danger_level_m")
     danger_level = float(X[0, danger_idx])
     if danger_level <= 0:
@@ -208,6 +216,8 @@ def predict_water_level(
                 }],
                 "model": "FloodGBM-v4 (XGBoost + Split-Conformal Calibrator + Isotonic Classifier)",
                 "features_used": FEATURE_NAMES,
+                "features_imputed": features_imputed,
+                "low_confidence": len(features_imputed) > 3,
                 "data_source": "INDOFLOODS + IFI-Impacts (v4 leak-free)",
             }
         except Exception as exc:
@@ -230,5 +240,7 @@ def predict_water_level(
         }],
         "model": "Heuristic fallback (GBM not loaded)",
         "features_used": FEATURE_NAMES,
+        "features_imputed": features_imputed,
+        "low_confidence": len(features_imputed) > 3,
         "data_source": "fallback",
     }

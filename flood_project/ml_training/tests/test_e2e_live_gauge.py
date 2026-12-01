@@ -35,8 +35,10 @@ def _compute_api(daily_rain: list[float], k: float = 0.85) -> float:
 
 
 def test_e2e_real_gauge_live_style_predict(monkeypatch):
-    assert PROC_CSV.exists(), f"Missing {PROC_CSV}"
-    assert FEATURE_SPEC_PATH.exists(), f"Missing {FEATURE_SPEC_PATH}"
+    if not PROC_CSV.exists():
+        pytest.skip(f"Gitignored real gauge dataset is missing: {PROC_CSV}")
+    if not FEATURE_SPEC_PATH.exists():
+        pytest.skip(f"Required feature spec is missing: {FEATURE_SPEC_PATH}")
 
     with open(FEATURE_SPEC_PATH) as f:
         spec = json.load(f)

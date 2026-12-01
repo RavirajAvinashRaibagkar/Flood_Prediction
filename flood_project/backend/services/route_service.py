@@ -57,49 +57,47 @@ async def compute_routes(
             logger.warning("OSRM returned: %s", data.get("code"))
             return _fallback_route(origin_lat, origin_lng, dest_lat, dest_lng, current_risk_score=current_risk_score)
 
-        regional_risk = min(max(float(current_risk_score or 0.0) / 100.0, 0.0), 1.0)
-        scored = []
-        for route in data.get("routes", []):
-            geom = route.get("geometry", {})
-            distance_m = route.get("distance", 0)
-            duration_s = route.get("duration", 0)
-
-            risk_score, river_crossings = 0.0, 0
-            if flood_zones_geojson and geom.get("coordinates"):
-                risk_score, river_crossings = _score_flood_overlap(geom, flood_zones_geojson)
-
-            length_ratio = min(distance_m / 10000, 1.0)
-            if current_risk_score is not None:
-                composite = (
-                    (0.45 * risk_score)
-                    + (0.25 * length_ratio)
-                    + (0.15 * min(river_crossings / 3, 1.0))
-                    + (0.15 * regional_risk)
-                )
-            else:
-                composite = (0.5 * risk_score) + (0.3 * length_ratio) + (0.2 * min(river_crossings / 3, 1.0))
-
-            scored.append({
-                "geometry": geom,
-                "distance_km": round(distance_m / 1000, 2),
-                "duration_min": round(duration_s / 60, 1),
-                "risk_score": round(composite * 100, 1),
-                "flood_overlap": round(risk_score * 100, 1),
-                "river_crossings": river_crossings,
-                "regional_risk_used": current_risk_score,
-                "coordinates": _geojson_to_leaflet(geom),
-                "fallback": False,
-            })
-
-        scored.sort(key=lambda r: r["risk_score"])
-        for i, r in enumerate(scored):
-            r["id"] = f"route_{i}"
-            r["label"] = "Route A (Safest)" if i == 0 else f"Route {chr(65 + i)}"
-        return scored
+        return rank_routes(data, flood_zones_geojson, current_risk_score)
 
     except Exception as e:
         logger.error("OSRM routing failed: %s", e)
         return _fallback_route(origin_lat, origin_lng, dest_lat, dest_lng, current_risk_score=current_risk_score)
+
+
+def rank_routes(data: dict, flood_zones_geojson: dict = None, current_risk_score: float = None) -> list:
+    """Score OSRM alternatives in isolation so ranking rules are testable."""
+    fastest_distance = min(max(route.get("distance", 0), 1) for route in data.get("routes", []))
+    scored = []
+    for route in data.get("routes", []):
+        geom = route.get("geometry", {})
+        distance_m = route.get("distance", 0)
+        duration_s = route.get("duration", 0)
+
+        risk_score, river_crossings = 0.0, 0
+        if flood_zones_geojson and geom.get("coordinates"):
+            risk_score, river_crossings = _score_flood_overlap(geom, flood_zones_geojson)
+
+        length_ratio = max(0.0, distance_m / fastest_distance - 1.0)
+        composite = (0.65 * risk_score) + (0.20 * min(length_ratio, 1.0)) + (0.15 * min(river_crossings / 3, 1.0))
+
+        scored.append({
+            "geometry": geom,
+            "distance_km": round(distance_m / 1000, 2),
+            "duration_min": round(duration_s / 60, 1),
+            "risk_score": round(composite * 100, 1),
+            "flood_overlap": round(risk_score * 100, 1),
+            "river_crossings": river_crossings,
+            "regional_risk_used": current_risk_score,
+            "regional_risk_score": current_risk_score,
+            "coordinates": _geojson_to_leaflet(geom),
+            "fallback": False,
+        })
+
+    scored.sort(key=lambda r: r["risk_score"])
+    for i, r in enumerate(scored):
+        r["id"] = f"route_{i}"
+        r["label"] = "Route A (Safest)" if i == 0 else f"Route {chr(65 + i)}"
+    return scored
 
 
 def _score_flood_overlap(route_geojson: dict, flood_zones_geojson: dict) -> Tuple[float, int]:
@@ -121,8 +119,12 @@ def _score_flood_overlap(route_geojson: dict, flood_zones_geojson: dict) -> Tupl
             try:
                 zone_shape = shape(geom)
                 if route_line.intersects(zone_shape):
-                    flood_overlap += route_line.intersection(zone_shape).length / route_line.length
-                    river_crossings += 1
+                    if geom.get("type") in ("LineString", "MultiLineString"):
+                        flood_overlap += route_line.intersection(zone_shape).length / route_line.length
+                        if feature.get("properties", {}).get("waterway") in ("river", "canal"):
+                            river_crossings += 1
+                    elif geom.get("type") in ("Polygon", "MultiPolygon"):
+                        flood_overlap += route_line.intersection(zone_shape).length / route_line.length
             except Exception:
                 continue
 

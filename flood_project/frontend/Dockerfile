@@ -1,6 +1,8 @@
 FROM node:20-alpine AS builder
 
 WORKDIR /app
+ARG VITE_API_BASE_URL=/api
+ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 COPY flood_project/frontend/package*.json ./
 RUN npm ci
 COPY flood_project/frontend/ ./

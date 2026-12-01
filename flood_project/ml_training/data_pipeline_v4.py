@@ -24,6 +24,8 @@ import pandas as pd
 import joblib
 from pathlib import Path
 from sklearn.model_selection import KFold
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+from models.gbm_feature_math import derive_gauge_features
 
 warnings.filterwarnings("ignore")
 
@@ -218,6 +220,23 @@ def build_tabular_dataset():
     merged["danger_warning_spread"] = merged["danger_level_m"] - merged["warning_level_m"]
     merged["danger_relief_ratio"] = merged["danger_level_m"] / (merged["catchment_relief_m"].fillna(100.0) + 1.0)
 
+    # Keep all precipitation-derived math identical to online inference.
+    shared = []
+    for rainfall, (_, row) in zip(daily_matrix, merged.iterrows()):
+        derived = derive_gauge_features(
+            rainfall,
+            month=row["Start Date"].month if pd.notna(row["Start Date"]) else None,
+            event_duration=row.get("Event Duration (days)", 5.0),
+            dfsi=row.get("dfsi_severity_index", 0.5), lat=row.get("Latitude"),
+            lon=row.get("Longitude"), danger=row.get("Danger Level"),
+            warning=row.get("Warning Level"), area=row.get("catchment_area_km2"),
+            relief=row.get("catchment_relief_m"), drainage=row.get("drainage_density"),
+            relief_ratio=row.get("relief_ratio"), annual_rain=row.get("annual_precipitation_mm"),
+        )
+        shared.append(derived)
+    shared_frame = pd.DataFrame(shared, index=merged.index)
+    for feature in ALLOWED_FEATURE_NAMES:
+        merged[feature] = shared_frame[feature]
     return merged
 
 

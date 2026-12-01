@@ -47,7 +47,7 @@ except ImportError:
     print("[ERR] TensorFlow not installed.")
 
 try:
-    from sklearn.model_selection import train_test_split
+    from sklearn.model_selection import train_test_split, GroupShuffleSplit
     from sklearn.metrics import (
         accuracy_score, precision_score, recall_score, f1_score,
         roc_auc_score, average_precision_score, confusion_matrix,
@@ -88,16 +88,18 @@ def try_load_sen1floods11():
     try:
         from PIL import Image
         print("[DATA] Loading Sen1Floods11 patches...")
-        X_list, y_list = [], []
+        X_list, y_list, groups = [], [], []
 
         for label, d in [(1, flood_dir), (0, no_flood_dir)]:
-            files = [f for f in os.listdir(d) if f.endswith((".png", ".jpg", ".tif"))]
-            for fname in files[:3000]:  # cap per class to avoid RAM issues
+            files = sorted(f for f in os.listdir(d) if f.endswith((".png", ".jpg", ".tif")))
+            np.random.RandomState(42 + label).shuffle(files)
+            for fname in files[:3000]:  # seeded sample
                 try:
                     img = Image.open(os.path.join(d, fname)).convert("RGB")
                     img = img.resize((INPUT_SHAPE[0], INPUT_SHAPE[1]))
-                    X_list.append(np.array(img, dtype=np.float32) / 255.0)
+                    X_list.append(np.array(img, dtype=np.float32))
                     y_list.append(float(label))
+                    groups.append(fname.split("_p", 1)[0])
                 except Exception:
                     pass
 
@@ -108,7 +110,7 @@ def try_load_sen1floods11():
         X = np.array(X_list, dtype=np.float32)
         y = np.array(y_list, dtype=np.float32)
         print(f"   Loaded {len(X)} real patches: {int(y.sum())} flood, {int((1-y).sum())} no-flood")
-        return X, y
+        return X, y, np.asarray(groups)
 
     except ImportError:
         print("[WARN] PIL not installed. Run: pip install Pillow")
@@ -125,7 +127,7 @@ def create_improved_synthetic_data(n_samples=4000, image_size=128, seed=42):
     rng = np.random.RandomState(seed)
     n_flooded = n_samples // 2
     n_dry     = n_samples - n_flooded
-    X_list, y_list = [], []
+    X_list, y_list, groups = [], [], []
 
     # Flooded: high blue, low red, water ripples
     for _ in range(n_flooded):
@@ -200,10 +202,12 @@ def create_improved_synthetic_data(n_samples=4000, image_size=128, seed=42):
 
 def get_data(data_mode="auto", n_synthetic=4000, seed=42):
     """
-    Load data. BUG 5 FIX: use proper stratified split, not sequential slice.
+    Load data. Real patches are split by source chip/event group.
     """
     if data_mode in ("real", "auto"):
-        X_real, y_real = try_load_sen1floods11()
+        loaded = try_load_sen1floods11()
+        X_real, y_real = loaded[:2] if loaded[0] is not None else (None, None)
+        groups = loaded[2] if loaded[0] is not None else None
         if X_real is not None:
             data_source = "Sen1Floods11 (real satellite)"
         elif data_mode == "real":
@@ -212,24 +216,37 @@ def get_data(data_mode="auto", n_synthetic=4000, seed=42):
         else:
             data_source = None
     else:
-        X_real, y_real, data_source = None, None, None
+        X_real, y_real, data_source, groups = None, None, None, None
 
     if X_real is None:
         print(f"[DATA] Generating {n_synthetic} improved synthetic images (fallback)...")
         print("  [NOTE] Synthetic data -> train/val share same distribution.")
         print("  [NOTE] Metrics on synthetic val are NOT indicative of real-world performance.")
         X, y = create_improved_synthetic_data(n_synthetic, INPUT_SHAPE[0], seed)
+        X *= 255.0
         data_source = "synthetic_fallback (leakage WARNING: same distribution)"
     else:
         X, y = X_real, y_real
 
-    # BUG 5 FIX: Stratified train_test_split (not sequential slice)
-    X_tv, X_test, y_tv, y_test = train_test_split(
-        X, y, test_size=0.15, stratify=y, random_state=seed
-    )
-    X_train, X_val, y_train, y_val = train_test_split(
-        X_tv, y_tv, test_size=0.15 / 0.85, stratify=y_tv, random_state=seed + 1
-    )
+    if groups is not None:
+        bolivia_groups = {group for group in groups if str(group).lower().startswith("bolivia")}
+        if bolivia_groups:
+            test_idx = np.flatnonzero(np.isin(groups, list(bolivia_groups)))
+            tv_idx = np.flatnonzero(~np.isin(groups, list(bolivia_groups)))
+            print(f"   Headline holdout: Bolivia source event ({len(test_idx)} patches)")
+            data_source = f"{data_source}; leave-one-event-out headline holdout: Bolivia"
+        else:
+            split1 = GroupShuffleSplit(n_splits=1, test_size=0.15, random_state=seed)
+            tv_idx, test_idx = next(split1.split(X, y, groups))
+        split2 = GroupShuffleSplit(n_splits=1, test_size=0.15 / 0.85, random_state=seed + 1)
+        train_rel, val_rel = next(split2.split(X[tv_idx], y[tv_idx], groups[tv_idx]))
+        train_idx, val_idx = tv_idx[train_rel], tv_idx[val_rel]
+        X_train, X_val, X_test = X[train_idx], X[val_idx], X[test_idx]
+        y_train, y_val, y_test = y[train_idx], y[val_idx], y[test_idx]
+        assert not (set(groups[train_idx]) & set(groups[val_idx]) or set(groups[train_idx]) & set(groups[test_idx]) or set(groups[val_idx]) & set(groups[test_idx]))
+    else:
+        X_tv, X_test, y_tv, y_test = train_test_split(X, y, test_size=0.15, stratify=y, random_state=seed)
+        X_train, X_val, y_train, y_val = train_test_split(X_tv, y_tv, test_size=0.15 / 0.85, stratify=y_tv, random_state=seed + 1)
 
     print(f"   Data source : {data_source}")
     print(f"   Train: {len(X_train)} | Val: {len(X_val)} | Test: {len(X_test)}")
@@ -432,6 +449,17 @@ def train_one_seed(seed, data_tuple, epochs_ph1=20, epochs_ph2=30, epochs_ph3=10
     print(f"\n[EVAL] Seed={seed} -- Full metrics suite:")
     val_metrics  = evaluate_full(model, X_val, y_val, "Val")
     test_metrics = evaluate_full(model, X_test, y_test, "Test")
+    val_prob = np.clip(model.predict(X_val, verbose=0).flatten(), 1e-7, 1 - 1e-7)
+    val_logits = np.log(val_prob / (1 - val_prob))
+    temperatures = np.linspace(0.25, 3.0, 111)
+    losses = []
+    for temperature in temperatures:
+        calibrated = 1 / (1 + np.exp(-np.clip(val_logits / temperature, -40, 40)))
+        losses.append(float(-np.mean(y_val * np.log(calibrated + 1e-7) + (1-y_val) * np.log(1-calibrated + 1e-7))))
+    temperature = float(temperatures[int(np.argmin(losses))])
+    calibrated_val = 1 / (1 + np.exp(-np.clip(val_logits / temperature, -40, 40)))
+    thresholds = np.linspace(0.05, 0.95, 91)
+    threshold = float(max(thresholds, key=lambda t: f1_score(y_val.astype(int), (calibrated_val >= t).astype(int), zero_division=0)))
 
     # Sanity: train metrics (should be higher if properly fit)
     train_metrics = evaluate_full(model, X_train, y_train, "Train")
@@ -463,6 +491,8 @@ def train_one_seed(seed, data_tuple, epochs_ph1=20, epochs_ph2=30, epochs_ph3=10
         "train_metrics" : train_metrics,
         "overfit_check" : overfit_check,
         "model_path"    : model_path,
+        "temperature"   : temperature,
+        "optimal_threshold": threshold,
     }
 
 
@@ -477,7 +507,7 @@ def train(data_mode="auto", seeds=(42, 7, 99)):
 
     print("=" * 65)
     print("  CNN v2 -- Leakage-Free Training (Real/Improved Synthetic)")
-    print("  BUG 4,5 FIXED: real data + stratified split + full metrics")
+    print("  Grouped source-chip splits + validation-only calibration + full metrics")
     print("=" * 65)
 
     data_tuple = get_data(data_mode=data_mode)
@@ -492,27 +522,47 @@ def train(data_mode="auto", seeds=(42, 7, 99)):
         result = train_one_seed(seed, data_tuple)
         all_results.append(result)
 
-    # CI summary
+    # Across-seed spread is meaningful only when multiple seeds were run.
     print("\n" + "=" * 65)
-    print("  3-SEED CONFIDENCE INTERVALS")
+    print("  ACROSS-SEED TEST SUMMARY" if len(all_results) > 1 else "  SINGLE-SEED TEST SUMMARY (NO ACROSS-SEED CI)")
     print("=" * 65)
     metric_keys = ["accuracy", "precision", "recall", "f1", "roc_auc", "pr_auc"]
     for k in metric_keys:
         test_vals = [r["test_metrics"][k] for r in all_results]
         m, s = np.mean(test_vals), np.std(test_vals)
-        print(f"  Test {k:<12}: {m:.4f} +/- {s:.4f}")
+        print(f"  Test {k:<12}: {m:.4f}" + (f" +/- {s:.4f}" if len(all_results) > 1 else ""))
+
+    # Pick and calibrate by validation PR-AUC only; never tune on the held-out event.
+    best = max(all_results, key=lambda r: r["val_metrics"]["pr_auc"])
+    import shutil
+    best_path = os.path.join(MODELS_DIR, "cnn_v2_best.keras")
+    shutil.copy2(best["model_path"], best_path)
+    backend_models_dir = os.path.join(BASE, "..", "backend", "saved_models")
+    os.makedirs(backend_models_dir, exist_ok=True)
+    shutil.copy2(best_path, os.path.join(backend_models_dir, "cnn_v2_best.keras"))
+    metadata = {"temperature": best["temperature"], "optimal_threshold": best["optimal_threshold"],
+                "calibration_split": "validation", "selected_by": "validation_pr_auc"}
+    for metadata_dir in (MODELS_DIR, backend_models_dir):
+        with open(os.path.join(metadata_dir, "cnn_metadata.json"), "w") as f:
+            json.dump(metadata, f, indent=2)
 
     # Save report
     report = {
         "model"         : "FloodCNN-v2-MobileNetV2-LeakageFree",
-        "bugs_fixed"    : ["BUG4(real_data)", "BUG5(stratified_split)", "BUG8(full_metrics)"],
+        "bugs_fixed"    : ["real_data", "source_chip_group_split", "validation_only_calibration", "full_metrics"],
         "data_mode"     : data_mode,
         "seeds"         : list(seeds),
         "per_seed"      : all_results,
-        "ci_test"       : {
+        "ci_test"       : ({
             k: {"mean": float(np.mean([r["test_metrics"][k] for r in all_results])),
                 "std" : float(np.std([r["test_metrics"][k] for r in all_results]))}
             for k in metric_keys
+        } if len(all_results) > 1 else None),
+        "evaluation_threshold": 0.5,
+        "headline_metric": {
+            "holdout": "Bolivia leave-one-event-out" if "Bolivia" in best["data_source"] else "grouped source-chip holdout",
+            "metrics": best["test_metrics"],
+            "source": "computed from held-out patches after retraining",
         },
     }
     report_path = os.path.join(MODELS_DIR, "cnn_v2_report.json")
@@ -526,5 +576,6 @@ def train(data_mode="auto", seeds=(42, 7, 99)):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--data", choices=["real", "synthetic", "auto"], default="auto")
+    parser.add_argument("--seeds", default="42,7,99", help="Comma-separated deterministic training seeds")
     args = parser.parse_args()
-    train(data_mode=args.data)
+    train(data_mode=args.data, seeds=tuple(int(seed) for seed in args.seeds.split(",") if seed.strip()))
