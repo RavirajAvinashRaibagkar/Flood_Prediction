@@ -10,6 +10,7 @@ from fastapi import APIRouter, Query, HTTPException
 from services.osm_service import fetch_water_bodies
 from services.route_service import compute_routes
 from services.infrastructure_service import fetch_critical_infrastructure
+from services.prediction_service import prediction_service
 
 router = APIRouter()
 
@@ -39,21 +40,26 @@ async def get_evacuation_route(
 ):
     """Compute safest evacuation route using OSRM + flood overlap scoring."""
     try:
-        # Fetch flood zones for overlap scoring
+        # Fetch flood zones and current regional risk output for overlap scoring
         mid_lat = (origin_lat + dest_lat) / 2
         mid_lng = (origin_lng + dest_lng) / 2
         flood_zones = await fetch_water_bodies(mid_lat, mid_lng, radius_km=10)
+        risk_out = await prediction_service.compute_risk_score(mid_lat, mid_lng)
+        current_risk = risk_out.get("score") if isinstance(risk_out, dict) else None
 
         routes = await compute_routes(
             origin_lat, origin_lng,
             dest_lat, dest_lng,
             flood_zones_geojson=flood_zones,
+            current_risk_score=current_risk,
         )
         return {
             "routes": routes,
             "count": len(routes),
             "flood_data_available": not flood_zones.get("degraded", False),
-            "algorithm": "OSRM + Shapely flood overlap scoring",
+            "current_risk_score": current_risk,
+            "current_risk_level": risk_out.get("level") if isinstance(risk_out, dict) else None,
+            "algorithm": "OSRM + Shapely flood overlap + current risk scoring",
         }
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Routing failed: {str(e)}")

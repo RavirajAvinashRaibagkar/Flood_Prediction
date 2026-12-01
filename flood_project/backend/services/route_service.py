@@ -40,9 +40,11 @@ async def compute_routes(
     origin_lat: float, origin_lng: float,
     dest_lat: float, dest_lng: float,
     flood_zones_geojson: dict = None,
+    current_risk_score: float = None,
 ) -> list:
     """
     Fetch alternative routes from OSRM and score each for flood risk.
+    Incorporates the current regional flood risk score when available.
     Returned list is sorted safest-first and ids are assigned AFTER sorting,
     so `route_0` is always the safest route.
     """
@@ -51,10 +53,11 @@ async def compute_routes(
 
     try:
         data = await _fetch_osrm(url, params)
-        if data.get("code") != "Ok":
+        if data.get("code") != "Ok" or not data.get("routes"):
             logger.warning("OSRM returned: %s", data.get("code"))
-            return _fallback_route(origin_lat, origin_lng, dest_lat, dest_lng)
+            return _fallback_route(origin_lat, origin_lng, dest_lat, dest_lng, current_risk_score=current_risk_score)
 
+        regional_risk = min(max(float(current_risk_score or 0.0) / 100.0, 0.0), 1.0)
         scored = []
         for route in data.get("routes", []):
             geom = route.get("geometry", {})
@@ -66,7 +69,15 @@ async def compute_routes(
                 risk_score, river_crossings = _score_flood_overlap(geom, flood_zones_geojson)
 
             length_ratio = min(distance_m / 10000, 1.0)
-            composite = (0.5 * risk_score) + (0.3 * length_ratio) + (0.2 * min(river_crossings / 3, 1.0))
+            if current_risk_score is not None:
+                composite = (
+                    (0.45 * risk_score)
+                    + (0.25 * length_ratio)
+                    + (0.15 * min(river_crossings / 3, 1.0))
+                    + (0.15 * regional_risk)
+                )
+            else:
+                composite = (0.5 * risk_score) + (0.3 * length_ratio) + (0.2 * min(river_crossings / 3, 1.0))
 
             scored.append({
                 "geometry": geom,
@@ -75,6 +86,7 @@ async def compute_routes(
                 "risk_score": round(composite * 100, 1),
                 "flood_overlap": round(risk_score * 100, 1),
                 "river_crossings": river_crossings,
+                "regional_risk_used": current_risk_score,
                 "coordinates": _geojson_to_leaflet(geom),
                 "fallback": False,
             })
@@ -87,7 +99,7 @@ async def compute_routes(
 
     except Exception as e:
         logger.error("OSRM routing failed: %s", e)
-        return _fallback_route(origin_lat, origin_lng, dest_lat, dest_lng)
+        return _fallback_route(origin_lat, origin_lng, dest_lat, dest_lng, current_risk_score=current_risk_score)
 
 
 def _score_flood_overlap(route_geojson: dict, flood_zones_geojson: dict) -> Tuple[float, int]:
@@ -126,8 +138,8 @@ def _geojson_to_leaflet(geom: dict) -> list:
     return [[c[1], c[0]] for c in geom.get("coordinates", [])]
 
 
-def _fallback_route(olat, olng, dlat, dlng) -> list:
-    """Straight line used only when OSRM is unreachable. Flagged so the UI can say so
+def _fallback_route(olat, olng, dlat, dlng, current_risk_score: float = None) -> list:
+    """Straight line used only when OSRM is unreachable or returns NoRoute. Flagged so the UI can say so
     instead of presenting it as a real, scored road route."""
     return [{
         "id": "route_fallback",
@@ -135,9 +147,10 @@ def _fallback_route(olat, olng, dlat, dlng) -> list:
         "geometry": {"type": "LineString", "coordinates": [[olng, olat], [dlng, dlat]]},
         "distance_km": round(_haversine_km(olat, olng, dlat, dlng), 2),
         "duration_min": 0,
-        "risk_score": 50,
+        "risk_score": round(float(current_risk_score), 1) if current_risk_score is not None else 50,
         "flood_overlap": 0,
         "river_crossings": 0,
+        "regional_risk_used": current_risk_score,
         "coordinates": [[olat, olng], [dlat, dlng]],
         "fallback": True,
     }]
