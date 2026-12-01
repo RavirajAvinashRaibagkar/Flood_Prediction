@@ -197,6 +197,13 @@ def generate():
             "cnn_classifier": cnn_classifier_data,
             "learned_risk_score": risk_model_data,
         },
+        "known_limitations": [
+            "Event-Only Gauge Data: INDOFLOODS contains discrete historical flood peak events rather than continuous daily hydrographs.",
+            "Weak Cross-Basin Stage Generalization: On unseen gauges, XGBoost/LightGBM do not beat the Predict 0 (danger-level) baseline with statistical significance.",
+            "Small Holdout Sample Sizes: Only 22 unseen test gauges (549 events) and 15 Bolivia satellite chips (132 patches), yielding wide cluster-bootstrap CIs.",
+            "Synthetic Risk Labels (Unvalidated): Composite Flood Risk Model is demo-calibrated on synthetic profiles and unvalidated against real non-event days.",
+            "Non-Transferable CNN Thresholds: Optimal flood-classification thresholds vary from 0.26 to 0.72 across flood events.",
+        ],
         "archived_models": [
             {
                 "name": "U-Net Flood Segmentation",

@@ -80,7 +80,7 @@ export default function AIModels() {
     const { gbm_gauge, cnn_classifier, learned_risk_score } = modelMetrics.active_models
 
     return (
-        <div className="p-6 lg:p-8 space-y-6">
+        <div className="p-4 sm:p-6 lg:p-8 space-y-6">
             {/* Header */}
             <div>
                 <h1 className="text-2xl font-bold gradient-text">AI Model Visualization & Audit</h1>
@@ -155,8 +155,28 @@ export default function AIModels() {
                             </p>
                         </div>
 
+                        {uploading && (
+                            <div className="flex items-center gap-3 p-4 rounded-xl border border-cyan-500/20 bg-cyan-500/5 text-sm text-cyan-300">
+                                <div className="w-5 h-5 border-2 border-cyan-500/30 border-t-cyan-400 rounded-full animate-spin"></div>
+                                <span>Running leak-free XGBoost + ±{gbm_gauge.conformal_prediction_intervals.q_conf_80_m} m conformal inference...</span>
+                            </div>
+                        )}
+
+                        {forecastError && (
+                            <div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 text-sm text-rose-300 flex items-center justify-between" role="alert">
+                                <span>{forecastError}</span>
+                                <button type="button" onClick={() => setForecastError('')} className="text-xs underline ml-4">Dismiss</button>
+                            </div>
+                        )}
+
+                        {!uploading && !forecastError && gbmForecastData.length === 0 && (
+                            <div className="p-4 rounded-xl border border-dashed border-white/15 bg-white/[0.02] text-center text-xs text-slate-400">
+                                No gauge CSV uploaded yet. Upload a 36-feature INDOFLOODS-compatible CSV to inspect live predictions, ±{gbm_gauge.conformal_prediction_intervals.q_conf_80_m} m intervals, and P(exceed danger).
+                            </div>
+                        )}
+
                         {gbmMetadata && (
-                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
                                 <ResultCard label="Predicted Peak" value={`${gbmMetadata.predictedLevel} m`} color="#06b6d4" />
                                 <ResultCard label="Danger Level" value={`${gbmMetadata.dangerLevel} m`} color="#f59e0b" />
                                 <ResultCard label="P(Exceed Danger)" value={`${(gbmMetadata.pExceed * 100).toFixed(1)}%`} color={gbmMetadata.pExceed > 0.5 ? '#ef4444' : '#22c55e'} />
@@ -192,7 +212,6 @@ export default function AIModels() {
                                 </AreaChart>
                             </ResponsiveContainer>
                         </div>
-                        {forecastError && <p className="text-sm text-rose-400" role="alert">{forecastError}</p>}
                     </div>
                 )}
 
@@ -539,6 +558,20 @@ export default function AIModels() {
                                 </table>
                             </div>
                         </div>
+
+                        {/* Known Limitations card (from model_metrics.json) */}
+                        {modelMetrics.known_limitations && (
+                            <div className="p-4 rounded-xl border border-rose-500/20 bg-rose-500/5 text-slate-300 text-xs space-y-2 mt-4">
+                                <div className="font-bold flex items-center gap-2 text-rose-400">
+                                    <span>📌</span> Known Limitations
+                                </div>
+                                <ul className="list-disc list-inside space-y-1 text-slate-400">
+                                    {modelMetrics.known_limitations.map((item, idx) => (
+                                        <li key={idx}>{item}</li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
 
                         {/* Archived models notice */}
                         <div className="p-4 rounded-xl border border-amber-500/20 bg-amber-500/5 text-amber-200 text-xs space-y-2 mt-4">
