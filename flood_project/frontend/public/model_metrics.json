@@ -92,33 +92,25 @@
         "interpretation": "95% CI contains 0; no statistically significant skill beyond Predict 0 on unseen gauges."
       },
       "conformal_prediction_intervals": {
-        "method": "split_conformal_groupkfold",
-        "q_conf_80_m": 1.882,
+        "method": "split_conformal_gauge_grouped",
+        "q_conf_80_m": 2.516,
         "nominal_coverage_pct": 80.0,
-        "empirical_test_coverage_pct": 89.07,
+        "empirical_test_coverage_pct": 92.9,
         "empirical_coverage_ci_95": [
-          77.8,
-          94.96
+          85.0,
+          97.25
         ],
-        "gauge_mean_coverage_pct": 77.38,
+        "gauge_mean_coverage_pct": 85.73,
         "gauge_mean_coverage_ci_95": [
-          66.34,
-          87.11
+          74.85,
+          94.32
         ],
-        "mean_interval_width_m": 3.765,
-        "gauge_grouped_recalibration": {
-          "q_conf_80_gauge_grouped": 2.516,
-          "mean_interval_width_m": 5.031,
-          "event_coverage_pct": 92.9,
-          "event_coverage_ci_95": [
-            85.0,
-            97.25
-          ],
-          "gauge_mean_coverage_pct": 85.73,
-          "gauge_mean_coverage_ci_95": [
-            74.85,
-            94.32
-          ]
+        "mean_interval_width_m": 5.031,
+        "event_pooled_reference": {
+          "q_conf_80_m": 1.882,
+          "mean_interval_width_m": 3.765,
+          "event_coverage_pct": 89.07,
+          "gauge_mean_coverage_pct": 77.38
         },
         "diagnostic_shift": {
           "train_val_gauges": 131,

@@ -1,7 +1,8 @@
 {
-  "q_conf_80": 1.8823,
+  "q_conf_80": 2.516,
   "nominal_coverage_pct": 80.0,
-  "empirical_coverage_test_pct": 89.07,
-  "mean_interval_width_m": 3.765,
-  "method": "split_conformal_groupkfold"
+  "empirical_coverage_test_pct": 92.9,
+  "gauge_mean_coverage_pct": 85.73,
+  "mean_interval_width_m": 5.032,
+  "method": "split_conformal_gauge_grouped"
 }

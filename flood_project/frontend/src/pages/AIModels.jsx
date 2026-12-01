@@ -128,7 +128,7 @@ export default function AIModels() {
                                         </span>
                                     </div>
                                     <p className="text-xs text-slate-400 mt-0.5">
-                                        XGBoost residual estimator + Split-Conformal 80% intervals (width 3.76 m) + Isotonic Exceedance Classifier
+                                        XGBoost residual estimator + Gauge-Grouped Split-Conformal 80% intervals (±{gbm_gauge.conformal_prediction_intervals.q_conf_80_m} m, width {gbm_gauge.conformal_prediction_intervals.mean_interval_width_m} m) + Isotonic Exceedance Classifier
                                     </p>
                                 </div>
                             </div>

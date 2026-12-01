@@ -17,7 +17,7 @@
 | **Inputs** | 36 leak-free antecedent meteorological, temporal & catchment features |
 | **Continuous Target** | Residual $y = \text{Peak Flood Level} - \text{Danger Level}$ (metres) |
 | **Binary Target** | Danger exceedance $y > 0$ (Peak Level > Danger Level) |
-| **Core Architecture** | Tuned XGBoost (L1 objective) + Split-Conformal Prediction Interval ($q_{\text{conf}} = 1.882\text{ m}$) + Isotonic-Calibrated XGBoost Classifier |
+| **Core Architecture** | Tuned XGBoost (L1 objective) + Gauge-Grouped Split-Conformal Interval ($\pm 2.516\text{ m}$) + Isotonic-Calibrated XGBoost Classifier |
 | **Primary Baseline** | **Predict 0** ($y = 0$, predicting station crests at danger level; Test MAE 2.77 m, MedAE 0.75 m) |
 | **Training Data** | INDOFLOODS (Zenodo 14584655) + IFI-Impacts (Zenodo 16994648) (4,451 events across 155 gauges) |
 | **Validation Strategy** | 5-fold × 3-repeat GroupKFold by GaugeID (primary), temporal holdout (<=2017 vs 2018+), untouched held-out gauge test set |
@@ -101,9 +101,10 @@ While stage prediction on unseen gauges is dominated by channel geometry, classi
 
 ### Conformal Prediction Intervals:
 Nominal 80% quantiles produced 92% coverage with uncalibrated width (~9.8 m). Split-conformal calibration on validation folds was applied to provide calibrated intervals:
-- **Event-Pooled Conformal Margin ($q_{\text{conf}}$)**: $\pm 1.882\text{ m}$ (Mean Width: **3.765 m**)
+- **Shipped Production Interval (Gauge-Grouped Equal-Weight)**: **$q_{\text{conf}} = \pm 2.516\text{ m}$** (Mean Width: **5.032 m**), achieving **92.90%** [85.00%, 97.25%] event coverage and **85.73%** [74.85%, 94.32%] gauge-mean coverage.
+- **Event-Pooled Reference ($q_{\text{conf}}$)**: $\pm 1.882\text{ m}$ (Mean Width: **3.765 m**)
   - **Event-Level Test Coverage**: **89.07%** [95% Gauge-Bootstrap CI: **77.80%, 94.96%**]
-  - **Gauge-Mean Test Coverage**: **77.38%** [95% Gauge-Bootstrap CI: **66.34%, 87.11%**]
+  - **Gauge-Mean Test Coverage**: **77.38%** [95% Gauge-Bootstrap CI: **66.34%, 87.11%**] (under-covers smaller-count gauges)
 - **Why 89% vs 80% Target**: (1) Distribution shift: `train_val` (131 gauges) has heavier tails (`30.7%` of events with $|y| > 1.882\text{ m}$) than `test` (22 gauges, `12.9%`), pushing the validation threshold higher; (2) Calibration/test cluster size: with only 22 unseen test gauges, the 95% bootstrap CI `[77.80%, 94.96%]` spans 80%; (3) Gauge grouping: event-weighted pooling gives 89.07% event coverage but under-covers smaller-count gauges (77.38% gauge-mean).
 - **Gauge-Grouped Re-Calibration (Equal Weight Per Gauge)**: $q_{\text{conf}} = \pm 2.516\text{ m}$ (Mean Width: **5.03 m**), achieving **92.90%** [85.00%, 97.25%] event coverage and **85.73%** [74.85%, 94.32%] gauge-mean coverage.
 

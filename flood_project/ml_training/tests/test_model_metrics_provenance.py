@@ -51,7 +51,7 @@ def test_metrics_match_eval_reports():
     assert p0_test_mae == expected_p0_mae, f"Predict 0 test MAE {p0_test_mae} != eval report {expected_p0_mae}"
 
     conf_cov = gbm_active["conformal_prediction_intervals"]["empirical_test_coverage_pct"]
-    expected_conf_cov = gbm_eval["conformal_coverage"]["empirical_coverage_pct"]
+    expected_conf_cov = gbm_eval["conformal_coverage"]["gauge_grouped_recalibration"]["event_coverage_pct"]
     assert conf_cov == expected_conf_cov, f"Conformal coverage {conf_cov} != eval report {expected_conf_cov}"
 
     clf_prauc = gbm_active["danger_exceedance_classifier"]["model_pr_auc"]

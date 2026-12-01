@@ -57,7 +57,7 @@ flowchart TD
    - **Honest Stage Finding**: On 22 unseen test gauges (549 events), tuned XGBoost L1 (Test MAE **2.68 m**, MedAE **0.69 m**) and LightGBM Q50 (Test MAE **2.62 m**, MedAE **0.39 m**) do **not** beat the primary **Predict 0** (crests at danger level) baseline (Test MAE **2.77 m**, MedAE **0.75 m**). Paired gauge-bootstrap difference is `-0.068 m` [95% CI: `-0.257, +0.171 m`], which contains zero.
    - **Where It Has Skill**:
      - **Danger Exceedance Classification**: PR-AUC **0.6336** vs. test base rate **0.3206** (+0.3130 skill above no-skill line); ROC-AUC **0.7549**; Top-20% risk alert precision **69.72%** (recall **43.18%**).
-     - **Conformal 80% Intervals**: Split-conformal margin $q_{\text{conf}} = \pm 1.882\text{ m}$ (width **3.76 m**) achieves **89.07%** [95% CI: 77.80%, 94.96%] event-level coverage (**77.38%** gauge-mean). Equal-weight gauge-grouped recalibration ($q_{\text{conf}} = \pm 2.516\text{ m}$, width **5.03 m**) achieves **85.73%** [74.85%, 94.32%] gauge-mean coverage.
+     - **Conformal 80% Intervals (Shipped)**: Gauge-grouped equal-weight split-conformal margin **$q_{\text{conf}} = \pm 2.516\text{ m}$** (width **5.03 m**), achieving **85.73%** [74.85%, 94.32%] gauge-mean coverage and **92.90%** [85.00%, 97.25%] event-level coverage (replacing the event-pooled $\pm 1.882\text{ m}$ interval which under-covered small gauges at 77.38%).
 
 2. **Satellite Flood Classifier (`FloodCNN-MobileNetV2`, `cnn_v2_best.keras`)**:
    - **Split Hygiene**: 4,085 patches from Sen1Floods11 HandLabeled chips grouped strictly by source chip: Train (252 chips), Val (89 chips), Test (88 chips with patches out of 90 in CSV), and Bolivia Holdout (15 chips, 132 patches).

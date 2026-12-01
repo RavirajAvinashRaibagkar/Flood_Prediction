@@ -52,14 +52,14 @@ else:
 
 FEATURES: int = len(FEATURE_NAMES)
 
-# Load conformal quantile for calibrated 80% intervals
+# Load conformal quantile for calibrated 80% intervals (gauge-grouped ±2.516 m)
 _conf_path = _find_file("conformal_quantile.json")
 if _conf_path and _conf_path.exists():
     with open(_conf_path) as f:
         _conf_data = json.load(f)
-    Q_CONF_80: float = float(_conf_data.get("q_conf_80", 1.882))
+    Q_CONF_80: float = float(_conf_data.get("q_conf_80", 2.516))
 else:
-    Q_CONF_80: float = 1.882
+    Q_CONF_80: float = 2.516
 
 _medians_path = _find_file("imputation_medians.json")
 if _medians_path and _medians_path.exists():
@@ -187,7 +187,7 @@ def predict_water_level(
             p_exceed = float(cal_probs[0, 1])
 
             predicted_level = danger_level + pred_residual
-            # Calibrated split-conformal interval (empirical ~89% coverage, width ~3.76m)
+            # Gauge-grouped split-conformal interval (±2.516 m, width 5.032 m, 85.7% gauge-mean / 92.9% event coverage)
             lower_ci = predicted_level - Q_CONF_80
             upper_ci = predicted_level + Q_CONF_80
 
