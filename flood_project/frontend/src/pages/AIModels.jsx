@@ -91,12 +91,12 @@ export default function AIModels() {
             <Link to="/" className="inline-flex rounded-lg border border-white/10 px-3 py-2 text-sm text-slate-300 hover:border-cyan-500/40">← Back to Dashboard</Link>
 
             {/* Tabs */}
-            <div className="flex flex-wrap gap-2 p-1 bg-white/5 rounded-xl w-fit">
+            <div className="flex flex-wrap gap-2 p-1 bg-white/5 rounded-xl w-full sm:w-fit">
                 {tabs.map(tab => (
                     <button
                         key={tab.id}
                         onClick={() => setActiveTab(tab.id)}
-                        className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
+                        className={`flex items-center gap-2 px-3 sm:px-5 py-2.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 ${
                             activeTab === tab.id
                                 ? 'bg-gradient-to-r from-blue-600/30 to-cyan-500/20 text-blue-400 border border-blue-500/20 shadow-lg'
                                 : 'text-slate-400 hover:text-slate-300 hover:bg-white/5'
@@ -121,7 +121,7 @@ export default function AIModels() {
                             <div className="flex items-center gap-4">
                                 <div className="w-12 h-12 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-xl">📊</div>
                                 <div>
-                                    <div className="flex items-center gap-2">
+                                    <div className="flex flex-wrap items-center gap-2">
                                         <h2 className="text-lg font-bold text-slate-200">River Gauge Level & Danger Risk (v4)</h2>
                                         <span className="px-2 py-0.5 text-xs rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
                                             {gbm_gauge.presentation}

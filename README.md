@@ -76,7 +76,14 @@ flowchart TD
 
 ---
 
-## 3. Visualizations & Explainability
+## 3. Visualizations & Screenshots
+
+### Dashboard & Map View
+![Dashboard](docs/screenshots/dashboard.png)
+
+### AI Models Audit & Honest Benchmarks (Desktop & Mobile)
+![AI Models Desktop](docs/screenshots/ai_models_desktop.png)
+![AI Models Mobile](docs/screenshots/ai_models_mobile.png)
 
 ### GBM Feature Importance (SHAP Summary)
 ![GBM SHAP Summary](flood_project/ml_training/saved_models/gbm_shap.png)
