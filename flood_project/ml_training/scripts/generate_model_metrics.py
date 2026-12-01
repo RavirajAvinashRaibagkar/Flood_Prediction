@@ -122,7 +122,12 @@ def generate():
             "q_conf_80_m": conformal["q_conf_80"],
             "nominal_coverage_pct": conformal["nominal_coverage_pct"],
             "empirical_test_coverage_pct": conformal["empirical_coverage_pct"],
+            "empirical_coverage_ci_95": conformal.get("empirical_coverage_ci_95"),
+            "gauge_mean_coverage_pct": conformal.get("gauge_mean_coverage_pct"),
+            "gauge_mean_coverage_ci_95": conformal.get("gauge_mean_coverage_ci_95"),
             "mean_interval_width_m": conformal["mean_interval_width_m"],
+            "gauge_grouped_recalibration": conformal.get("gauge_grouped_recalibration"),
+            "diagnostic_shift": conformal.get("diagnostic_shift"),
         },
         "danger_exceedance_classifier": {
             "task": "P(peak water level > danger level)",

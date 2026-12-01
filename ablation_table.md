@@ -65,12 +65,13 @@ The exact L1 objective yielded the lowest validation and test error across all c
 
 Raw pinball quantile models produced 92.35% empirical coverage with an unnecessarily wide margin (~9.77 m). Split-conformal calibration on validation fold residuals was evaluated to recalibrate coverage to the 80% nominal target:
 
-| Calibration Approach | Nominal Coverage | Empirical Coverage (Test) | Average Interval Width (m) | Half-Width $q_{\text{conf}}$ (m) |
-|---|---:|---:|---:|---:|
-| Raw LightGBM Quantiles (Q10/Q90) | 80.0% | 92.35% | 9.77 m | — |
-| **Split-Conformal GroupKFold** | **80.0%** | **89.07%** | **3.76 m** | **±1.882 m** |
+| Calibration Approach | Nominal | Event Coverage [95% CI] | Gauge-Mean Coverage [95% CI] | Width (m) | Half-Width $q_{\text{conf}}$ (m) |
+|---|---:|:---:|:---:|---:|---:|
+| Raw LightGBM Quantiles (Q10/Q90) | 80.0% | 92.35% | — | 9.77 m | — |
+| **Split-Conformal (Event-Pooled)** | 80.0% | **89.07%** [77.80%, 94.96%] | **77.38%** [66.34%, 87.11%] | **3.76 m** | **±1.882 m** |
+| **Split-Conformal (Gauge-Grouped Equal-Weight)** | 80.0% | **92.90%** [85.00%, 97.25%] | **85.73%** [74.85%, 94.32%] | **5.03 m** | **±2.516 m** |
 
-Split-conformal calibration guarantees valid coverage while reducing interval width by over 61%.
+*Why 89% vs 80%*: `train_val` (131 gauges) has heavier tails (30.7% $|y|>1.882\text{ m}$) than the 22 unseen `test` gauges (12.9%), and the 22-gauge bootstrap 95% CI `[77.80%, 94.96%]` contains 80%. Equal-weight gauge-grouped calibration raises gauge-mean coverage from 77.38% to 85.73%.
 
 ---
 

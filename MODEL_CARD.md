@@ -101,9 +101,11 @@ While stage prediction on unseen gauges is dominated by channel geometry, classi
 
 ### Conformal Prediction Intervals:
 Nominal 80% quantiles produced 92% coverage with uncalibrated width (~9.8 m). Split-conformal calibration on validation folds was applied to provide calibrated intervals:
-- **Conformal Margin ($q_{\text{conf}}$)**: $\pm 1.882\text{ m}$
-- **Mean Interval Width**: **3.765 m** (substantially tighter and operational)
-- **Empirical Test Coverage**: **89.07%** (guarantees $\ge 80\%$ nominal coverage)
+- **Event-Pooled Conformal Margin ($q_{\text{conf}}$)**: $\pm 1.882\text{ m}$ (Mean Width: **3.765 m**)
+  - **Event-Level Test Coverage**: **89.07%** [95% Gauge-Bootstrap CI: **77.80%, 94.96%**]
+  - **Gauge-Mean Test Coverage**: **77.38%** [95% Gauge-Bootstrap CI: **66.34%, 87.11%**]
+- **Why 89% vs 80% Target**: (1) Distribution shift: `train_val` (131 gauges) has heavier tails (`30.7%` of events with $|y| > 1.882\text{ m}$) than `test` (22 gauges, `12.9%`), pushing the validation threshold higher; (2) Calibration/test cluster size: with only 22 unseen test gauges, the 95% bootstrap CI `[77.80%, 94.96%]` spans 80%; (3) Gauge grouping: event-weighted pooling gives 89.07% event coverage but under-covers smaller-count gauges (77.38% gauge-mean).
+- **Gauge-Grouped Re-Calibration (Equal Weight Per Gauge)**: $q_{\text{conf}} = \pm 2.516\text{ m}$ (Mean Width: **5.03 m**), achieving **92.90%** [85.00%, 97.25%] event coverage and **85.73%** [74.85%, 94.32%] gauge-mean coverage.
 
 ---
 

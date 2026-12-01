@@ -96,7 +96,36 @@
         "q_conf_80_m": 1.882,
         "nominal_coverage_pct": 80.0,
         "empirical_test_coverage_pct": 89.07,
-        "mean_interval_width_m": 3.765
+        "empirical_coverage_ci_95": [
+          77.8,
+          94.96
+        ],
+        "gauge_mean_coverage_pct": 77.38,
+        "gauge_mean_coverage_ci_95": [
+          66.34,
+          87.11
+        ],
+        "mean_interval_width_m": 3.765,
+        "gauge_grouped_recalibration": {
+          "q_conf_80_gauge_grouped": 2.516,
+          "mean_interval_width_m": 5.031,
+          "event_coverage_pct": 92.9,
+          "event_coverage_ci_95": [
+            85.0,
+            97.25
+          ],
+          "gauge_mean_coverage_pct": 85.73,
+          "gauge_mean_coverage_ci_95": [
+            74.85,
+            94.32
+          ]
+        },
+        "diagnostic_shift": {
+          "train_val_gauges": 131,
+          "test_gauges": 22,
+          "train_val_pct_gt_q_conf": 30.73,
+          "test_pct_gt_q_conf": 12.93
+        }
       },
       "danger_exceedance_classifier": {
         "task": "P(peak water level > danger level)",

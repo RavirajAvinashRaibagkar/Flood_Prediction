@@ -269,21 +269,84 @@ def evaluate_all():
     print(f"  -> Statistically significant skill beyond Predict 0? {report['paired_bootstrap_difference_vs_predict0']['statistically_significant_skill']}")
     print("  -> Honest Finding: 0 is contained in the 95% CI. Level predictions on unseen gauges do NOT outperform station danger level.")
 
-    # Conformal 80% Prediction Interval
+    # Conformal 80% Prediction Interval + Gauge-Grouped Re-Calibration & Bootstrap CI
+    from sklearn.model_selection import GroupKFold
+
+    def _bootstrap_coverage_ci(df_t, covered_arr, n_boot=1000, seed=42):
+        rng = np.random.default_rng(seed)
+        u_gauges = df_t["GaugeID"].unique()
+        g_idx = {g: np.where(df_t["GaugeID"].to_numpy() == g)[0] for g in u_gauges}
+        ev_covs, g_covs = [], []
+        for _ in range(n_boot):
+            samp = rng.choice(u_gauges, size=len(u_gauges), replace=True)
+            idx = np.concatenate([g_idx[g] for g in samp])
+            ev_covs.append(float(np.mean(covered_arr[idx])) * 100.0)
+            g_covs.append(float(np.mean([np.mean(covered_arr[g_idx[g]]) for g in samp])) * 100.0)
+        return (
+            [round(float(np.percentile(ev_covs, 2.5)), 2), round(float(np.percentile(ev_covs, 97.5)), 2)],
+            round(float(np.mean([np.mean(covered_arr[g_idx[g]]) for g in u_gauges])) * 100.0, 2),
+            [round(float(np.percentile(g_covs, 2.5)), 2), round(float(np.percentile(g_covs, 97.5)), 2)],
+        )
+
     conf_covered = (y_test >= xgb_test_preds - q_conf) & (y_test <= xgb_test_preds + q_conf)
     emp_conf_coverage = float(np.mean(conf_covered)) * 100.0
     conf_width = 2.0 * q_conf
+    ev_cov_ci, g_mean_cov, g_cov_ci = _bootstrap_coverage_ci(test_df, conf_covered)
+
+    # Gauge-grouped re-calibration on train_val 5-fold GroupKFold (equal weight per gauge)
+    gkf = GroupKFold(n_splits=5)
+    X_tv = train_val_df[feature_names].to_numpy(dtype=np.float32)
+    y_tv = train_val_df["residual"].to_numpy(dtype=np.float32)
+    oof_abs_err = np.zeros(len(train_val_df), dtype=np.float64)
+    tv_groups = train_val_df["GaugeID"].to_numpy()
+    for tr_idx, va_idx in gkf.split(X_tv, y_tv, tv_groups):
+        m_fold = xgb.XGBRegressor(objective="reg:absoluteerror", n_estimators=200, max_depth=4, learning_rate=0.05, random_state=42, n_jobs=-1)
+        m_fold.fit(X_tv[tr_idx], y_tv[tr_idx])
+        oof_abs_err[va_idx] = np.abs(y_tv[va_idx] - m_fold.predict(X_tv[va_idx]))
+
+    g_counts = pd.Series(tv_groups).map(pd.Series(tv_groups).value_counts()).to_numpy(dtype=np.float64)
+    g_weights = 1.0 / g_counts
+    order = np.argsort(oof_abs_err)
+    cum_w = np.cumsum(g_weights[order]) / np.sum(g_weights)
+    q_conf_gauge_grouped = float(oof_abs_err[order][np.searchsorted(cum_w, 0.80)])
+
+    gg_covered = (y_test >= xgb_test_preds - q_conf_gauge_grouped) & (y_test <= xgb_test_preds + q_conf_gauge_grouped)
+    gg_ev_cov = float(np.mean(gg_covered)) * 100.0
+    gg_ev_ci, gg_g_mean_cov, gg_g_ci = _bootstrap_coverage_ci(test_df, gg_covered)
+
+    tv_tail_rate = float(np.mean(np.abs(y_tv) > q_conf)) * 100.0
+    te_tail_rate = float(np.mean(np.abs(y_test) > q_conf)) * 100.0
 
     report["conformal_coverage"] = {
         "q_conf_80": round(q_conf, 3),
         "nominal_coverage_pct": 80.0,
         "empirical_coverage_pct": round(emp_conf_coverage, 2),
+        "empirical_coverage_ci_95": ev_cov_ci,
+        "gauge_mean_coverage_pct": g_mean_cov,
+        "gauge_mean_coverage_ci_95": g_cov_ci,
         "mean_interval_width_m": round(conf_width, 3),
+        "gauge_grouped_recalibration": {
+            "q_conf_80_gauge_grouped": round(q_conf_gauge_grouped, 3),
+            "mean_interval_width_m": round(2.0 * q_conf_gauge_grouped, 3),
+            "event_coverage_pct": round(gg_ev_cov, 2),
+            "event_coverage_ci_95": gg_ev_ci,
+            "gauge_mean_coverage_pct": gg_g_mean_cov,
+            "gauge_mean_coverage_ci_95": gg_g_ci,
+        },
+        "diagnostic_shift": {
+            "train_val_gauges": int(train_val_df["GaugeID"].nunique()),
+            "test_gauges": int(test_df["GaugeID"].nunique()),
+            "train_val_pct_gt_q_conf": round(tv_tail_rate, 2),
+            "test_pct_gt_q_conf": round(te_tail_rate, 2),
+        },
     }
     print(f"\nCONFORMAL 80% PREDICTION INTERVAL (Split-conformal calibrated):")
-    print(f"  Conformal non-conformity threshold q_conf: {q_conf:.3f} m")
-    print(f"  Empirical Coverage on Unseen Test Gauges: {emp_conf_coverage:.2f}% (Nominal: 80.0%)")
-    print(f"  Mean Interval Width: {conf_width:.2f} m")
+    print(f"  Conformal non-conformity threshold q_conf: {q_conf:.3f} m (Width: {conf_width:.2f} m)")
+    print(f"  Event-Level Coverage (Test): {emp_conf_coverage:.2f}% [95% CI: {ev_cov_ci[0]}%, {ev_cov_ci[1]}%] (Nominal: 80.0%)")
+    print(f"  Gauge-Mean Coverage  (Test): {g_mean_cov:.2f}% [95% CI: {g_cov_ci[0]}%, {g_cov_ci[1]}%]")
+    print(f"  Why 89% vs 80%: train_val has heavier tails ({tv_tail_rate:.1f}% |y|>q vs {te_tail_rate:.1f}% on test) across {train_val_df['GaugeID'].nunique()} vs {test_df['GaugeID'].nunique()} gauges.")
+    print(f"  Gauge-Grouped Recalibration (equal weight/gauge): q_conf = {q_conf_gauge_grouped:.3f} m (Width: {2*q_conf_gauge_grouped:.2f} m)")
+    print(f"    -> Event Coverage: {gg_ev_cov:.2f}% {gg_ev_ci}, Gauge-Mean Coverage: {gg_g_mean_cov:.2f}% {gg_g_ci}")
 
     # Danger-Exceedance Classifier & Ranking Quality
     y_test_exceed = test_df["exceeds_danger"].astype(int).to_numpy()
